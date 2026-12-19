@@ -1,5 +1,5 @@
 import os
-import raye_update as ru
+import slate_update as ru
 
 
 def supply(root, name, kind, **files):

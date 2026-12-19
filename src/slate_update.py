@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Raye Update: system updates in the background, installed on restart.
+"""Slate Update: system updates in the background, installed on restart.
 
-    raye-update status                 print the current state
-    raye-update auto                   check, and download if now is a good moment
-    raye-update check                  only look for updates
-    raye-update pause N                no checking or downloading for N weeks (1 to 5)
-    raye-update resume                 end a pause now
-    raye-update arm --then restart|shutdown [--at TIME] [--now]
+    slate-update status                 print the current state
+    slate-update auto                   check, and download if now is a good moment
+    slate-update check                  only look for updates
+    slate-update pause N                no checking or downloading for N weeks (1 to 5)
+    slate-update resume                 end a pause now
+    slate-update arm --then restart|shutdown [--at TIME] [--now]
                                        install the downloaded set at the next start-up
-    raye-update disarm                 undo arm
-    raye-update active-hours START END hours (0-23) when the PC never restarts on its own
-    raye-update auto-restart on|off    restart on its own outside active hours
-    raye-update restart-due            what raye-update-restart.timer runs
-    raye-update install-offline        what raye-update-install.service runs at start-up
-    raye-update install-live auto|now  what raye-update-live@.service runs
-    raye-update live-ended             what it runs once stopped, killed or not
-    raye-update progress               taskbar progress while downloading (user side)
-    raye-update archive-check          is Raye's own archive wired up coherently?
-                                       (no root; RAYE_RELEASE makes it strict)
+    slate-update disarm                 undo arm
+    slate-update active-hours START END hours (0-23) when the PC never restarts on its own
+    slate-update auto-restart on|off    restart on its own outside active hours
+    slate-update restart-due            what slate-update-restart.timer runs
+    slate-update install-offline        what slate-update-install.service runs at start-up
+    slate-update install-live auto|now  what slate-update-live@.service runs
+    slate-update live-ended             what it runs once stopped, killed or not
+    slate-update progress               taskbar progress while downloading (user side)
+    slate-update archive-check          is Slate's own archive wired up coherently?
+                                       (no root; SLATE_RELEASE makes it strict)
 
 Updates are downloaded and prepared, never armed: nothing installs until
 someone picks "Update and restart" (Start, the Ctrl+Alt+Del screen,
-notification or Raye Settings), which runs `arm`. A crash or a reboot from the power
+notification or Slate Settings), which runs `arm`. A crash or a reboot from the power
 button therefore never starts an install. The install runs at the next
 start-up, before anyone signs in, with Plymouth showing the progress; apt
 takes a snapshot right before it.
@@ -31,7 +31,7 @@ A pause stops this tool only. Security fixes keep coming through
 unattended-upgrades, the way Windows keeps its malware definitions
 coming while updates are paused.
 
-The state lives in /var/lib/raye-update/state.json, readable by everyone.
+The state lives in /var/lib/slate-update/state.json, readable by everyone.
 docs/state.md describes every key.
 """
 
@@ -50,32 +50,32 @@ import threading
 import time
 from dataclasses import asdict, dataclass, field, fields
 
-STATE = "/var/lib/raye-update/state.json"
+STATE = "/var/lib/slate-update/state.json"
 OFFLINE_LINK = "/system-update"
-OFFLINE_TARGET = "/var/lib/raye-update/offline"
-GAME_FLAG = "/run/raye/game-active"
-# Game mode's "on now" file, one per sign-in (raye-game-start in raye-base)
-GAME_SESSIONS = "/run/user/*/raye-game-mode/active"
+OFFLINE_TARGET = "/var/lib/slate-update/offline"
+GAME_FLAG = "/run/slate/game-active"
+# Game mode's "on now" file, one per sign-in (slate-game-start in slate-base)
+GAME_SESSIONS = "/run/user/*/slate-game-mode/active"
 # the regular look waits for a game to end: asks every minute, at most 90 min
 GAME_WAIT_STEP = 60
 GAME_WAIT_MAX = 90 * 60
 ARCHIVES = "/var/cache/apt/archives"
-FIRMWARE_CACHE = "/var/cache/raye-update/firmware"
-RAYE_TPM = "/usr/libexec/raye-tpm"   # not in PATH
+FIRMWARE_CACHE = "/var/cache/slate-update/firmware"
+SLATE_TPM = "/usr/libexec/slate-tpm"   # not in PATH
 SNAPPER_CONFIG = "/etc/snapper/configs/root"
 # number of the "before" restore point of the install under way
-RESTORE_POINT = "/var/lib/raye-update/restore-point"
+RESTORE_POINT = "/var/lib/slate-update/restore-point"
 SNAPPER = ["snapper", "--no-dbus", "-c", "root"]
 # what changes PCR 7 when it installs: the signed boot loaders, and
 # secureboot-db, whose postinst writes the dbx into the firmware right away
-# (raye-tpm-watch.path is not running in system-update.target). Ubuntu's
+# (slate-tpm-watch.path is not running in system-update.target). Ubuntu's
 # kernels are checked with the same key every time, so they leave it alone.
 BOOT_CHAIN = re.compile(r"^(shim-signed|grub-efi-(amd64|arm64)-signed|secureboot-db)$")
 # Packages that need a real restart after the install at start-up, not
 # just going on to the desktop: a new kernel or its modules, the boot
 # loaders, and drivers whose kernel module is already loaded (the new
 # libraries would not match it).
-RESTART_PACKAGES = re.compile(r"^(linux-(image|modules|signed)|raye-kernel|shim-signed|"
+RESTART_PACKAGES = re.compile(r"^(linux-(image|modules|signed)|slate-kernel|shim-signed|"
                               r"grub-efi-(amd64|arm64)|nvidia-|libnvidia-|.*-dkms$)")
 # What never installs while the PC is in use, only at the next start-up:
 # what runs now would keep the old copy, or load a mix of old and new.
@@ -84,7 +84,7 @@ RESTART_PACKAGES = re.compile(r"^(linux-(image|modules|signed)|raye-kernel|shim-
 # and the bus a session cannot outlive; and the desktop itself: Qt, KDE
 # Frameworks, Plasma and KWin load plugins long after they started, and
 # the compositor keeps the graphics driver it started with. Not on it: a GRUB
-# theme (read at the next start only), Raye's own QML modules (loaded by
+# theme (read at the next start only), Slate's own QML modules (loaded by
 # apps, never by the shell) and the admin prompt (a user service, started
 # again after its update, see USER_UNITS).
 OFFLINE_PACKAGES = re.compile(
@@ -92,14 +92,14 @@ OFFLINE_PACKAGES = re.compile(
     r"nvidia-|libnvidia-|.*-dkms$|intel-microcode$|amd64-microcode$|firmware-|"
     r"libc6(-i386)?$|libc-bin$|systemd$|systemd-sysv$|libsystemd0$|libsystemd-shared$|"
     r"udev$|libudev1$|dbus|libdbus-1|"
-    r"libqt6|qt6-|qml6-module-(?!org-raye-)|libkf6|kf6-|kio6?$|kded6|kglobalacceld|kactivitymanagerd|"
+    r"libqt6|qt6-|qml6-module-(?!org-slate-)|libkf6|kf6-|kio6?$|kded6|kglobalacceld|kactivitymanagerd|"
     r"plasma-|libplasma|kwin|libkwin|kscreen|libkscreen|kscreenlocker|libkdecorations|"
     r"layer-shell-qt|powerdevil|polkit-kde|xdg-desktop-portal-kde|kde-style-|breeze$|sddm|"
     r"mesa-|libgl1-mesa|libegl-mesa|libglx-mesa|libgbm1|libgallium|libdrm|xwayland$|"
     r"libtaskmanager|libnotificationmanager|libkworkspace|libklookandfeel|libkmpris|"
     r"libbatterycontrol|libklipper|libkpipewire|liblayershellqt|libkwayland|libpowerdevil|"
     r"libkglobalacceld|libksysguard|libksgrd|libprocess(core|ui)|milou$|libinput10$|"
-    r"raye-theme$|raye-shell$|raye-style$|xdg-desktop-portal-raye$)")
+    r"slate-theme$|slate-shell$|slate-style$|xdg-desktop-portal-slate$)")
 # The same, by source package: a library Ubuntu splits out of Plasma or
 # KWin next year has a name nobody listed above, and the session loads it
 # all the same.
@@ -110,16 +110,16 @@ OFFLINE_SOURCES = re.compile(
     r"xdg-desktop-portal-kde)$")
 # the pins of each install in use, and of each simulation of one, go to a
 # file of their own in here; apt reads it as its preferences
-PINS_DIR = "/run/raye-update"
+PINS_DIR = "/run/slate-update"
 # "Check for updates" was pressed: the check that runs next is a person's
-CHECK_ASKED = "/run/raye-update/check-asked"
+CHECK_ASKED = "/run/slate-update/check-asked"
 # how long a person's check waits for an apt lock another install holds
 ASKED_LOCK_WAIT = 600
 ASKED_LOCK_NAP = 10
-LIVE_LOCK = "/run/raye-update/live.lock"
+LIVE_LOCK = "/run/slate-update/live.lock"
 BOOT_DIR = "/boot"
 MAX_FIRMWARE_BYTES = 256 << 20
-SETTINGS_APP = "application://org.raye.settings.desktop"
+SETTINGS_APP = "application://org.slate.settings.desktop"
 
 MIN_BATTERY = 40
 WEEK = 7 * 24 * 3600
@@ -146,7 +146,7 @@ APT_ENV = {"DEBIAN_FRONTEND": "noninteractive", "APT_LISTCHANGES_FRONTEND": "non
            "NEEDRESTART_SUSPEND": "1", "LC_ALL": "C.UTF-8"}
 # Ubuntu hands a phased update to a share of the machines, more each day,
 # and draws each source package on its own: a Plasma point release would
-# land a few packages at a time over a week. Raye takes it once Ubuntu gives
+# land a few packages at a time over a week. Slate takes it once Ubuntu gives
 # it to everyone, all of it at once.
 PHASING = ["-o", "APT::Get::Never-Include-Phased-Updates=true"]
 APT_OPTS = ["-q", "-o", "DPkg::Lock::Timeout=120",
@@ -165,23 +165,23 @@ UPGRADE = ["upgrade", "--with-new-pkgs"]
 FULL_UPGRADE = ["dist-upgrade"]
 JUMP = True
 _VERB = {}
-# Packages that hold Raye and the desktop up: no repair and no update may
+# Packages that hold Slate and the desktop up: no repair and no update may
 # remove one (the Store's rule since 1.0.10, the same list).
 PROTECTED = frozenset((
-    "raye-desktop", "raye-system", "raye-release", "raye-archive-keyring",
-    "raye-settings", "raye-store", "raye-update", "raye-theme", "raye-shell",
-    "raye-style", "raye-files", "raye-first-run", "raye-polkit-agent",
-    "raye-account", "plasma-desktop", "plasma-workspace", "plasma-session-wayland",
+    "slate-desktop", "slate-system", "slate-release", "slate-archive-keyring",
+    "slate-settings", "slate-store", "slate-update", "slate-theme", "slate-shell",
+    "slate-style", "slate-files", "slate-first-run", "slate-polkit-agent",
+    "slate-account", "plasma-desktop", "plasma-workspace", "plasma-session-wayland",
     "kwin-wayland", "sddm", "xwayland", "systemd", "sudo", "apt", "dpkg",
     "network-manager", "pipewire", "grub-efi-amd64-signed", "shim-signed"))
 # dpkg's journal: a file here is an install cut short ("dpkg was
 # interrupted"), which `dpkg --audit` does not report
 DPKG_UPDATES = "/var/lib/dpkg/updates"
-# repairs before each run, and Raye Update installs its own fix first
+# repairs before each run, and Slate Update installs its own fix first
 # (off in the tests: they fake apt one call at a time)
 HEAL = True
 SELF_FIRST = True
-SELF = "/usr/libexec/raye-update"
+SELF = "/usr/libexec/slate-update"
 # dpkg's own work runs at a normal disk priority: the unit's idle class
 # would leave a repair on a hard disk in use waiting for hours
 DISK_FAIR = ["ionice", "-c2", "-n7"]
@@ -203,47 +203,47 @@ REBOOT_PKGS = "/run/reboot-required.pkgs"
 DPKG_LOG = "/var/log/dpkg.log"
 # written when the start-up install went on to the desktop: the session
 # started on what it installed, that counts as the restart
-STARTUP_DONE = "/run/raye-update/startup-install-done"
+STARTUP_DONE = "/run/slate-update/startup-install-done"
 ASK_RESTART = True
 # a short report a person can copy, written after each run; it stays on
 # the PC (no name, no address, nothing sent)
-DIAGNOSTIC = "/var/lib/raye-update/diagnostic.txt"
+DIAGNOSTIC = "/var/lib/slate-update/diagnostic.txt"
 DIAGNOSE = True
 # Apps belong to the Store (owner, 2026-12-17): a package from a maker's own
 # repository (kind "app"), or a .deb the Store installs (its extras.json),
-# is left out of Raye Update's list, held back in its apt runs, and handed
-# to the Store in state.json (storeApps). Firefox, Raye's browser from
+# is left out of Slate Update's list, held back in its apt runs, and handed
+# to the Store in state.json (storeApps). Firefox, Slate's browser from
 # Mozilla's repository, stays a system update.
-STORE_EXTRAS = "/usr/share/raye-store/extras.json"
+STORE_EXTRAS = "/usr/share/slate-store/extras.json"
 APT_PREFERENCES = "/etc/apt/preferences"
 SYSTEM_APPS = re.compile(r"^firefox(-l10n-.+|-locale-.+)?$")
 _HELD = []                    # apt options that hold the Store's apps in this run
-DIAG_PACKAGES = ("raye-update", "raye-settings", "raye-theme", "raye-shell", "raye-system",
-                 "raye-base", "raye-store", "apt", "dpkg")
-# Each Raye kernel version is a package of its own (linux-image-7.0.15-raye)
+DIAG_PACKAGES = ("slate-update", "slate-settings", "slate-theme", "slate-shell", "slate-system",
+                 "slate-base", "slate-store", "apt", "dpkg")
+# Each Slate kernel version is a package of its own (linux-image-7.0.15-slate)
 # that no meta package points at, so a plain upgrade never sees it: on a PC
 # that has one, the newest is named with the upgrade. Off in the tests.
-FOLLOW_RAYE_KERNEL = True
-_RAYE_IMAGE = re.compile(r"^linux-image-(\d+(?:\.\d+)*)(?:-[\w.]+)?-raye$")
-# The one exception: packages an earlier Raye installed itself and a later
+FOLLOW_SLATE_KERNEL = True
+_SLATE_IMAGE = re.compile(r"^linux-image-(\d+(?:\.\d+)*)(?:-[\w.]+)?-slate$")
+# The one exception: packages an earlier Slate installed itself and a later
 # one replaced. They go at the start-up install, or at the next check when
 # that install had nothing to put in their place, once what replaces them
 # is in, and only when apt would remove nothing else. Kept short and checked
-# by hand: each line is a package Raye put there, never one a person chose.
+# by hand: each line is a package Slate put there, never one a person chose.
 OBSOLETE = (
-    # 0.3 ran Windows programs on WineHQ's build; raye-wine took over in 0.5
-    {"needs": "raye-wine", "add": ("raye-wine-compat",),
+    # 0.3 ran Windows programs on WineHQ's build; slate-wine took over in 0.5
+    {"needs": "slate-wine", "add": ("slate-wine-compat",),
      "remove": ("winehq-stable", "wine-stable", "wine-stable-amd64", "wine-stable-i386")},
     # the 1.0 Beta image brought Synaptic; the Store does its work since
     # Beta 2. "image_only": a copy a person installed (apt's history names
     # it) stays.
-    {"needs": "raye-desktop", "add": (), "remove": ("synaptic",), "image_only": True},
-    # Raye Synth (Beta 2) brought fluidsynth, which recommends Qsynth: an
-    # upgrade put it in too. Raye Synth needs no window, and Qsynth's own
-    # starts on JACK, which Raye does not run. "raye_brought": it goes only
-    # when apt's history shows Raye Update put it there, never when a person
+    {"needs": "slate-desktop", "add": (), "remove": ("synaptic",), "image_only": True},
+    # Slate Synth (Beta 2) brought fluidsynth, which recommends Qsynth: an
+    # upgrade put it in too. Slate Synth needs no window, and Qsynth's own
+    # starts on JACK, which Slate does not run. "slate_brought": it goes only
+    # when apt's history shows Slate Update put it there, never when a person
     # installed it or something that brought it.
-    {"needs": "raye-desktop", "add": (), "remove": ("qsynth",), "raye_brought": True},
+    {"needs": "slate-desktop", "add": (), "remove": ("qsynth",), "slate_brought": True},
 )
 # apt's own record of what was installed and by which command; an image
 # ships it empty, so a package named in it was put there after the install
@@ -286,7 +286,7 @@ def checked_everything(state):
     """True only when the last check read every repository apt is configured with.
 
     🚨 A reader must not say "you are up to date" while this is false. With
-    the Raye archive unreadable and Ubuntu having nothing to offer, `phase`
+    the Slate archive unreadable and Ubuntu having nothing to offer, `phase`
     is `idle` and `count` is 0 -- byte for byte what a machine that really is
     up to date looks like. "Nothing to install" would then be a statement
     about what we managed to see, dressed up as a statement about the PC.
@@ -547,25 +547,25 @@ _INST = re.compile(r"^Inst (\S+)(?: \[([^\]]*)\])? \((\S+) (.*?)(?: \[[^\]]*\])?
 def classify(name, origins):
     """kernel, driver, security, app or system, for the history and Settings."""
     base = name.split(":", 1)[0]
-    # raye-kernel only points at a kernel: counted once, with that kernel
-    if re.match(r"^linux-(image|modules|headers|generic|signed|raye)", base):
+    # slate-kernel only points at a kernel: counted once, with that kernel
+    if re.match(r"^linux-(image|modules|headers|generic|signed|slate)", base):
         return "kernel"
     if re.match(r"^(nvidia-|libnvidia-|linux-firmware|firmware-|intel-microcode|amd64-microcode)", base):
         return "driver"
     if any(o.endswith("-security") for o in origins):
         return "security"
-    if origins and not any(o.split(":", 1)[0] in ("Ubuntu", "Raye") for o in origins):
+    if origins and not any(o.split(":", 1)[0] in ("Ubuntu", "Slate") for o in origins):
         return "app"
     return "system"
 
 
 def _kernel_key(name):
-    m = _RAYE_IMAGE.match(name)
+    m = _SLATE_IMAGE.match(name)
     return tuple(int(n) for n in re.findall(r"\d+", name[len("linux-image-"):])) if m else None
 
 
 def kernel_followups(images, headers, available):
-    """The newer Raye kernel to install with the upgrade: [] when this PC
+    """The newer Slate kernel to install with the upgrade: [] when this PC
     has none, or already has the newest. Its headers come too when the
     ones of the kernel in use are there (DKMS builds against them)."""
     mine = [n for n in images if _kernel_key(n)]
@@ -578,7 +578,7 @@ def kernel_followups(images, headers, available):
     image = max(newer, key=_kernel_key)
     out = [image]
     header = "linux-headers-" + image[len("linux-image-"):]
-    if any(h.startswith("linux-headers-") and h.endswith("-raye") for h in headers) and header in available:
+    if any(h.startswith("linux-headers-") and h.endswith("-slate") for h in headers) and header in available:
         out.append(header)
     return out
 
@@ -590,37 +590,37 @@ def _installed(pattern):
     return [line.split()[0] for line in out.splitlines() if line.endswith(" installed")]
 
 
-def raye_kernel_followups():
+def slate_kernel_followups():
     """kernel_followups() for this PC, from dpkg and the apt indexes."""
-    if not FOLLOW_RAYE_KERNEL:
+    if not FOLLOW_SLATE_KERNEL:
         return []
-    # once linux-raye is published, kernel updates come through it, and
-    # raye-kernel-setup installs it only after the key that signs it is in:
+    # once linux-slate is published, kernel updates come through it, and
+    # slate-kernel-setup installs it only after the key that signs it is in:
     # by name, the kernel of the 1.0 release would go in on a PC of the
     # beta, signed with a key it does not have yet
-    if run(["apt-cache", "show", "linux-raye"])[0] == 0:
+    if run(["apt-cache", "show", "linux-slate"])[0] == 0:
         return []
-    images = _installed("linux-image-*-raye")
+    images = _installed("linux-image-*-slate")
     if not images:
         return []
     available = []
     for prefix in ("linux-image-", "linux-headers-"):
         rc, out, _ = run(["apt-cache", "pkgnames", prefix])
         if rc == 0:
-            available += [n for n in out.split() if n.endswith("-raye")]
-    followups = kernel_followups(images, _installed("linux-headers-*-raye"), available)
+            available += [n for n in out.split() if n.endswith("-slate")]
+    followups = kernel_followups(images, _installed("linux-headers-*-slate"), available)
     # one that cannot install (not all published yet) would fail the whole
     # upgrade: it waits for the next check instead
     if followups and run(["apt-get", "-s", *apt_opts(), "install", *followups])[0] != 0:
-        log(f"raye-update: {' '.join(followups)} cannot install yet, it waits")
+        log(f"slate-update: {' '.join(followups)} cannot install yet, it waits")
         return []
     return followups
 
 
 def upgrade_args(extra=None):
     """`upgrade --with-new-pkgs` (or dist-upgrade for a version jump), and
-    the newer Raye kernel when there is one."""
-    return [*upgrade_verb(), *(raye_kernel_followups() if extra is None else extra)]
+    the newer Slate kernel when there is one."""
+    return [*upgrade_verb(), *(slate_kernel_followups() if extra is None else extra)]
 
 
 def upgrade_verb():
@@ -638,19 +638,19 @@ def upgrade_verb():
             if not hit and not mine:
                 _VERB["verb"] = FULL_UPGRADE
             else:
-                log("raye-update: the newer versions would remove " + ", ".join(sorted({hit} - {""} | set(mine)))
+                log("slate-update: the newer versions would remove " + ", ".join(sorted({hit} - {""} | set(mine)))
                     + ": those are kept, the rest updates")
     return _VERB["verb"]
 
 
-def settle_raye_kernels(followups):
+def settle_slate_kernels(followups):
     """A kernel named on the command line is marked as asked for, and would
-    never be removed. Marked automatic, the Raye kernels follow apt's kernel
+    never be removed. Marked automatic, the Slate kernels follow apt's kernel
     rule (the one in use and the newest two stay) and unattended-upgrades
     takes the older ones away."""
     if not followups:
         return
-    mine = _installed("linux-image-*-raye") + _installed("linux-headers-*-raye")
+    mine = _installed("linux-image-*-slate") + _installed("linux-headers-*-slate")
     if mine:
         run(["apt-mark", "auto", *mine])
 
@@ -798,9 +798,9 @@ def parse_failed_sources(text, configured):
 
     Only the W:/E: lines are read, never the `Err:` lines of the progress:
     with mirror+file: those name the mirror apt happened to pick
-    (https://dl.rayelinux.com/apt), which is not a configured repository,
+    (https://dl.slateos.invalid/apt), which is not a configured repository,
     while the W: line names the one that is
-    (mirror+file:/etc/apt/mirrors/raye.list). Reading the Err: lines would
+    (mirror+file:/etc/apt/mirrors/slate.list). Reading the Err: lines would
     match nothing at all, for ever, without a word.
     """
     found = {}
@@ -817,10 +817,10 @@ def parse_failed_sources(text, configured):
     return [{"uri": c, "problem": found[c]} for c in configured if c in found]
 
 
-# --- the Raye archive: is its address and its key coherent? -----------------
+# --- the Slate archive: is its address and its key coherent? -----------------
 #
 # Neither the address nor the key is chosen here. The source file and the
-# keyring ship with raye-archive-keyring, and the signing key belongs to the
+# keyring ship with slate-archive-keyring, and the signing key belongs to the
 # owner. What this client owns is the one question it is placed to ask, four
 # times a day, on every PC: does the installed configuration hang together?
 #
@@ -829,8 +829,8 @@ def parse_failed_sources(text, configured):
 # as one quiet "unsigned" line and a beta that never receives a fix. Measured
 # on apt 3.0.3: all three print "The repository '...' is not signed", exit
 # 100, and nothing else.
-ARCHIVE_SOURCE = "/etc/apt/sources.list.d/raye.sources"
-ARCHIVE_MIRRORS = "/etc/apt/mirrors/raye.list"
+ARCHIVE_SOURCE = "/etc/apt/sources.list.d/slate.sources"
+ARCHIVE_MIRRORS = "/etc/apt/mirrors/slate.list"
 
 # ⏳ PROVISIONAL, and empty on purpose: the key that will sign the archive
 # does not exist yet -- the owner makes it and keeps it. The day it does,
@@ -866,7 +866,7 @@ def parse_deb822(text):
 
 
 def archive_config(source=None, mirrors=None):
-    """What is installed for the Raye archive, read and nothing more.
+    """What is installed for the Slate archive, read and nothing more.
 
     `mirrors` overrides where the mirror list is read from; left out, it is
     the path inside the `mirror+file:` URI, which is what apt itself uses.
@@ -949,7 +949,7 @@ def keyring_fingerprints(path):
         if "no valid OpenPGP data" in err or "can't open" in err:
             return []
         last = err.strip().splitlines()[-1] if err.strip() else "(gpg said nothing)"
-        log(f"raye-update: gpg could not read the keyring {path}: rc={rc} {last}")
+        log(f"slate-update: gpg could not read the keyring {path}: rc={rc} {last}")
         return None
     found, primary = [], False
     for line in out.splitlines():
@@ -1020,17 +1020,17 @@ def archive_notes(cfg, pinned=None, release=False):
     return _archive_findings(cfg, pinned, release)[1]
 
 
-# Raye Insider: the update channel. Stable is the archive's own suite in
-# raye.sources, a conffile of raye-archive-keyring that this file never
+# Slate Insider: the update channel. Stable is the archive's own suite in
+# slate.sources, a conffile of slate-archive-keyring that this file never
 # writes. Each Insider channel includes its own suite and all less experimental
 # Insider suites, using the same mirrors and key. apt then takes the newest
 # version of each package across those suites and Stable, so leaving a channel
 # never downgrades anything: what came from it stays until Stable catches up.
-INSIDER_SOURCE = "/etc/apt/sources.list.d/raye-insider.sources"
+INSIDER_SOURCE = "/etc/apt/sources.list.d/slate-insider.sources"
 CHANNELS = ("stable", "public-beta", "beta", "dev")
 CHANNEL_SUITES = {"public-beta": "resolute-public-beta",
                   "beta": "resolute-beta", "dev": "resolute-dev"}
-_INSIDER_HEADER = "# Raye Insider channel, written by Raye Update. Change it in\n"
+_INSIDER_HEADER = "# Slate Insider channel, written by Slate Update. Change it in\n"
 # a test tree may stand in for the mirrors (root only, never a setting):
 # https, or a local folder given by its absolute path
 _INSIDER_URI = re.compile(r"^(?:(?:mirror\+file|file):/[^\s]*|https://[^\s/]+(?:/[^\s]*)?)$")
@@ -1064,21 +1064,21 @@ def insider_source_text(channel, cfg=None):
         raise ValueError(channel)
     cfg = cfg or archive_config()
     if not cfg.get("exists") or not cfg.get("uris") or not cfg.get("keyring"):
-        raise InsiderError(f"no Raye archive source in {cfg.get('source')}")
+        raise InsiderError(f"no Slate archive source in {cfg.get('source')}")
     uris, keyring = " ".join(cfg["uris"]), cfg["keyring"]
-    test_uris = os.environ.get("RAYE_INSIDER_URIS")
+    test_uris = os.environ.get("SLATE_INSIDER_URIS")
     if test_uris is not None:
         if not _INSIDER_URI.match(test_uris):
             raise InsiderError(f"a test tree is https or an absolute folder: {test_uris!r}")
-        test_key = os.environ.get("RAYE_INSIDER_KEYRING", "")
+        test_key = os.environ.get("SLATE_INSIDER_KEYRING", "")
         if not (test_key.startswith("/") and os.path.isfile(test_key)
                 and not re.search(r"\s", test_key)):
-            raise InsiderError("a test tree needs RAYE_INSIDER_KEYRING, an existing keyring")
+            raise InsiderError("a test tree needs SLATE_INSIDER_KEYRING, an existing keyring")
         uris, keyring = test_uris, test_key
     suites = " ".join(CHANNEL_SUITES[name]
                       for name in reversed(CHANNELS[1:CHANNELS.index(channel) + 1]))
     return (_INSIDER_HEADER +
-            "# Settings > Raye Update > Raye Insider (or: raye-update channel set stable).\n"
+            "# Settings > Slate Update > Slate Insider (or: slate-update channel set stable).\n"
             f"Types: deb\nURIs: {uris}\nSuites: {suites}\n"
             "Components: main\nArchitectures: amd64\n"
             f"Signed-By: {keyring}\n")
@@ -1102,7 +1102,7 @@ def set_channel(channel, source=None):
 
 def _write_insider_source(path, text):
     directory = os.path.dirname(path)
-    fd, tmp = tempfile.mkstemp(dir=directory, prefix=".raye-insider-")
+    fd, tmp = tempfile.mkstemp(dir=directory, prefix=".slate-insider-")
     try:
         with os.fdopen(fd, "w") as f:
             f.write(text)
@@ -1134,7 +1134,7 @@ def _refresh_insider_source():
             if existing != text:
                 _write_insider_source(path, text)
     except (OSError, UnicodeError, InsiderError) as exc:
-        log(f"raye-update: could not refresh {path}: {exc}")
+        log(f"slate-update: could not refresh {path}: {exc}")
 
 
 LEAVE_NOTE = ("Back on Stable. Nothing is downgraded: the newer versions you got stay "
@@ -1142,7 +1142,7 @@ LEAVE_NOTE = ("Back on Stable. Nothing is downgraded: the newer versions you got
 
 
 def channel_command(args):
-    """`raye-update channel [status]` for anyone, `channel set NAME` as root."""
+    """`slate-update channel [status]` for anyone, `channel set NAME` as root."""
     if args in ([], ["status"]):
         channel = current_channel()
         print(json.dumps({"channel": channel, "suite": CHANNEL_SUITES.get(channel, ""),
@@ -1150,18 +1150,18 @@ def channel_command(args):
         return 0
     if len(args) not in (2, 3) or args[0] != "set" or args[1] not in CHANNELS \
             or args[2:] not in ([], ["--no-check"]):
-        print("raye-update: channel [status] | channel set "
+        print("slate-update: channel [status] | channel set "
               + "|".join(CHANNELS) + " [--no-check]", file=sys.stderr)
         return 2
     if os.geteuid() != 0:
-        print("raye-update: needs root", file=sys.stderr)
+        print("slate-update: needs root", file=sys.stderr)
         return 1
     try:
         before = set_channel(args[1])
     except InsiderError as e:
-        print(f"raye-update: {e}", file=sys.stderr)
+        print(f"slate-update: {e}", file=sys.stderr)
         return 1
-    log(f"raye-update: update channel {before} -> {args[1]}")
+    log(f"slate-update: update channel {before} -> {args[1]}")
     if args[1] == "stable" and before != "stable":
         print(LEAVE_NOTE)
     if args[2:] != ["--no-check"]:
@@ -1173,7 +1173,7 @@ def channel_command(args):
                 f.write(f"{time.time():.0f}\n")
         except OSError:
             pass
-        run(["systemctl", "start", "--no-block", "raye-update.service"], timeout=60)
+        run(["systemctl", "start", "--no-block", "slate-update.service"], timeout=60)
     return 0
 
 
@@ -1198,7 +1198,7 @@ def store_owned_names(path=None):
 
 
 def is_store_app(p, owned):
-    """An update the Store handles, not Raye Update."""
+    """An update the Store handles, not Slate Update."""
     name = p.get("name", "").split(":", 1)[0]
     if name in owned:
         return True
@@ -1232,7 +1232,7 @@ def load_held_names():
 
 
 def hold_store_apps(state):
-    """Hold the Store's apps in every apt run of Raye Update from now on
+    """Hold the Store's apps in every apt run of Slate Update from now on
     (not in the Store's own: the file is passed to ours only)."""
     _HELD_NAMES[:] = [a for a in state.storeApps if isinstance(a, dict) and a.get("name")]
     text = hold_text()
@@ -1251,20 +1251,20 @@ def hold_store_apps(state):
             f.write(base + text)
         os.replace(path + ".new", path)
     except OSError as e:
-        log(f"raye-update: the Store's apps could not be held back: {e}")
+        log(f"slate-update: the Store's apps could not be held back: {e}")
         _HELD[:] = []
         return
     _HELD[:] = ["-o", f"Dir::Etc::Preferences={path}"]
 
 
 def apt_opts():
-    """apt's options for Raye Update's runs: the Store's apps held back."""
+    """apt's options for Slate Update's runs: the Store's apps held back."""
     return [*APT_OPTS, *_HELD]
 
 
 def drop_store_apps(state):
     """Hand the Store's apps over: out of `pending` (a set queued by an older
-    Raye Update included), into storeApps. True when something moved."""
+    Slate Update included), into storeApps. True when something moved."""
     owned = store_owned_names()
     apps = [p for p in state.pending if is_store_app(p, owned)]
     if not apps:
@@ -1304,7 +1304,7 @@ def retry_soon():
     if not os.path.isdir(SYSTEMD_RUN_DIR):
         return
     run(["systemd-run", "--no-block", "--quiet", f"--on-active={BUSY_RETRY}",
-         "--unit=raye-update-retry", "systemctl", "start", "--no-block", "raye-update.service"],
+         "--unit=slate-update-retry", "systemctl", "start", "--no-block", "slate-update.service"],
         timeout=60)
 
 
@@ -1496,8 +1496,8 @@ def plymouth_running():
 
 # Steps that hold apt's number for minutes: the start-up image rebuilt for
 # each kernel, a driver built for it, the boot menu written again.
-_SLOW_ITEM = re.compile(r"^(initramfs-tools|linux-(image|headers|modules|signed)|raye-kernel|"
-                        r"[\w.+-]*dkms|grub|shim-signed|raye-system)")
+_SLOW_ITEM = re.compile(r"^(initramfs-tools|linux-(image|headers|modules|signed)|slate-kernel|"
+                        r"[\w.+-]*dkms|grub|shim-signed|slate-system)")
 
 
 def slow_item(item):
@@ -1561,7 +1561,7 @@ class OfflineScreen:
         if on == self.slow:
             return
         self.slow = on
-        plymouth("display-message", "--text=raye:slow-step" if on else "--text=raye:slow-step-done")
+        plymouth("display-message", "--text=slate:slow-step" if on else "--text=slate:slow-step-done")
         self.draw()
 
     def draw(self):
@@ -1577,92 +1577,92 @@ class OfflineScreen:
             pass                    # never in the way of the install
 
 
-# --- the switch to the Raye kernel (Raye Linux 1.0) ---------------------------
+# --- the switch to the Slate kernel (SlateOS 1.0) ---------------------------
 
-KERNEL_SETUP = "/usr/libexec/raye-kernel-setup"
+KERNEL_SETUP = "/usr/libexec/slate-kernel-setup"
 # starts that tried the switch: three, then it is left to Settings
-KERNEL_SWITCH_TRIES = "/var/lib/raye-update/kernel-switch-tries"
+KERNEL_SWITCH_TRIES = "/var/lib/slate-update/kernel-switch-tries"
 MAX_KERNEL_SWITCH_TRIES = 3
 # how long the code stays up for a key before the start goes on
 KERNEL_KEY_WAIT = 120
 KERNEL_WORDS = {
     "en": {
-        "code": "\n\n    Raye Linux 1.0: one last step, the Raye kernel\n\n"
+        "code": "\n\n    SlateOS 1.0: one last step, the Slate kernel\n\n"
                 "    Your code:   {code}\n\n"
                 "    After the restart, a blue screen shows for 10 seconds:\n"
                 "      1. Press any key.\n"
                 "      2. Choose \"Enroll MOK\", then \"Continue\", then \"Yes\".\n"
                 "      3. Type the code above and press Enter.\n"
                 "      4. Choose \"Reboot\".\n\n"
-                "    If you miss it, nothing breaks: Raye starts as usual.\n\n"
+                "    If you miss it, nothing breaks: Slate starts as usual.\n\n"
                 "    Press any key to restart now.\n"
-                "    Without a key, Raye goes on in {minutes} minutes and asks again at the next start.\n",
-        "installed": "\n\n    Raye Linux 1.0: switching to the Raye kernel.\n\n    Restarting...\n",
+                "    Without a key, Slate goes on in {minutes} minutes and asks again at the next start.\n",
+        "installed": "\n\n    SlateOS 1.0: switching to the Slate kernel.\n\n    Restarting...\n",
     },
     "fr": {
-        "code": "\n\n    Raye Linux 1.0 : une dernière étape, le noyau Raye\n\n"
+        "code": "\n\n    SlateOS 1.0 : une dernière étape, le noyau Slate\n\n"
                 "    Votre code :   {code}\n\n"
                 "    Après le redémarrage, un écran bleu s'affiche 10 secondes :\n"
                 "      1. Appuyez sur une touche.\n"
                 "      2. Choisissez « Enroll MOK », puis « Continue », puis « Yes ».\n"
                 "      3. Tapez le code ci-dessus et appuyez sur Entrée.\n"
                 "      4. Choisissez « Reboot ».\n\n"
-                "    Si vous le manquez, rien ne casse : Raye démarre normalement.\n\n"
+                "    Si vous le manquez, rien ne casse : Slate démarre normalement.\n\n"
                 "    Appuyez sur une touche pour redémarrer maintenant.\n"
-                "    Sans touche, Raye continue dans {minutes} minutes et vous le redemandera au prochain démarrage.\n",
-        "installed": "\n\n    Raye Linux 1.0 : passage au noyau Raye.\n\n    Redémarrage...\n",
+                "    Sans touche, Slate continue dans {minutes} minutes et vous le redemandera au prochain démarrage.\n",
+        "installed": "\n\n    SlateOS 1.0 : passage au noyau Slate.\n\n    Redémarrage...\n",
     },
     "es": {
-        "code": "\n\n    Raye Linux 1.0: un último paso, el kernel de Raye\n\n"
+        "code": "\n\n    SlateOS 1.0: un último paso, el kernel de Slate\n\n"
                 "    Tu código:   {code}\n\n"
                 "    Después del reinicio, se muestra una pantalla azul durante 10 segundos:\n"
                 "      1. Presiona cualquier tecla.\n"
                 "      2. Elige \"Enroll MOK\", luego \"Continue\" y luego \"Yes\".\n"
                 "      3. Escribe el código de arriba y presiona Entrar.\n"
                 "      4. Elige \"Reboot\".\n\n"
-                "    Si te lo pierdes, no se rompe nada: Raye se inicia como siempre.\n\n"
+                "    Si te lo pierdes, no se rompe nada: Slate se inicia como siempre.\n\n"
                 "    Presiona cualquier tecla para reiniciar ahora.\n"
-                "    Sin tecla, Raye continúa en {minutes} minutos y te lo vuelve a pedir en el próximo inicio.\n",
-        "installed": "\n\n    Raye Linux 1.0: cambiando al kernel de Raye.\n\n    Reiniciando...\n",
+                "    Sin tecla, Slate continúa en {minutes} minutos y te lo vuelve a pedir en el próximo inicio.\n",
+        "installed": "\n\n    SlateOS 1.0: cambiando al kernel de Slate.\n\n    Reiniciando...\n",
     },
     "de": {
-        "code": "\n\n    Raye Linux 1.0: ein letzter Schritt, der Raye-Kernel\n\n"
+        "code": "\n\n    SlateOS 1.0: ein letzter Schritt, der Slate-Kernel\n\n"
                 "    Ihr Code:   {code}\n\n"
                 "    Nach dem Neustart wird 10 Sekunden lang ein blauer Bildschirm angezeigt:\n"
                 "      1. Drücken Sie eine beliebige Taste.\n"
                 "      2. Wählen Sie \"Enroll MOK\", dann \"Continue\", dann \"Yes\".\n"
                 "      3. Geben Sie den Code oben ein, und drücken Sie die Eingabetaste.\n"
                 "      4. Wählen Sie \"Reboot\".\n\n"
-                "    Wenn Sie ihn verpassen, geht nichts kaputt: Raye startet wie gewohnt.\n\n"
+                "    Wenn Sie ihn verpassen, geht nichts kaputt: Slate startet wie gewohnt.\n\n"
                 "    Drücken Sie eine beliebige Taste, um jetzt neu zu starten.\n"
-                "    Ohne Taste fährt Raye in {minutes} Minuten fort und fragt beim nächsten Start erneut.\n",
-        "installed": "\n\n    Raye Linux 1.0: Wechsel zum Raye-Kernel.\n\n    Neustart...\n",
+                "    Ohne Taste fährt Slate in {minutes} Minuten fort und fragt beim nächsten Start erneut.\n",
+        "installed": "\n\n    SlateOS 1.0: Wechsel zum Slate-Kernel.\n\n    Neustart...\n",
     },
     "pt": {
-        "code": "\n\n    Raye Linux 1.0: uma última etapa, o kernel do Raye\n\n"
+        "code": "\n\n    SlateOS 1.0: uma última etapa, o kernel do Slate\n\n"
                 "    Seu código:   {code}\n\n"
                 "    Depois da reinicialização, uma tela azul aparece por 10 segundos:\n"
                 "      1. Pressione qualquer tecla.\n"
                 "      2. Escolha \"Enroll MOK\", depois \"Continue\" e depois \"Yes\".\n"
                 "      3. Digite o código acima e pressione Enter.\n"
                 "      4. Escolha \"Reboot\".\n\n"
-                "    Se você perder, nada quebra: o Raye inicia como de costume.\n\n"
+                "    Se você perder, nada quebra: o Slate inicia como de costume.\n\n"
                 "    Pressione qualquer tecla para reiniciar agora.\n"
-                "    Sem tecla, o Raye continua em {minutes} minutos e pergunta de novo na próxima inicialização.\n",
-        "installed": "\n\n    Raye Linux 1.0: mudando para o kernel do Raye.\n\n    Reiniciando...\n",
+                "    Sem tecla, o Slate continua em {minutes} minutos e pergunta de novo na próxima inicialização.\n",
+        "installed": "\n\n    SlateOS 1.0: mudando para o kernel do Slate.\n\n    Reiniciando...\n",
     },
     "it": {
-        "code": "\n\n    Raye Linux 1.0: un ultimo passaggio, il kernel di Raye\n\n"
+        "code": "\n\n    SlateOS 1.0: un ultimo passaggio, il kernel di Slate\n\n"
                 "    Il tuo codice:   {code}\n\n"
                 "    Dopo il riavvio, viene mostrata una schermata blu per 10 secondi:\n"
                 "      1. Premi un tasto qualsiasi.\n"
                 "      2. Scegli \"Enroll MOK\", poi \"Continue\", poi \"Yes\".\n"
                 "      3. Digita il codice qui sopra e premi Invio.\n"
                 "      4. Scegli \"Reboot\".\n\n"
-                "    Se lo perdi, non si rompe nulla: Raye si avvia come al solito.\n\n"
+                "    Se lo perdi, non si rompe nulla: Slate si avvia come al solito.\n\n"
                 "    Premi un tasto qualsiasi per riavviare ora.\n"
-                "    Senza tasto, Raye prosegue tra {minutes} minuti e lo chiede di nuovo al prossimo avvio.\n",
-        "installed": "\n\n    Raye Linux 1.0: passaggio al kernel di Raye.\n\n    Riavvio in corso...\n",
+                "    Senza tasto, Slate prosegue tra {minutes} minuti e lo chiede di nuovo al prossimo avvio.\n",
+        "installed": "\n\n    SlateOS 1.0: passaggio al kernel di Slate.\n\n    Riavvio in corso...\n",
     },
 }
 
@@ -1720,15 +1720,15 @@ def _count_kernel_switch_try(n):
 
 def show_kernel_installed():
     if plymouth_running():
-        plymouth("display-message", "--text=raye:kernel-installed")
+        plymouth("display-message", "--text=slate:kernel-installed")
     else:
         plymouth("quit")
         show_on_console(KERNEL_WORDS[system_language()]["installed"])
 
 
 def kernel_switch():
-    """At start-up, before the sign-in screen: switch this PC to the Raye
-    kernel when raye-kernel-setup says it is due. With Secure Boot on, the
+    """At start-up, before the sign-in screen: switch this PC to the Slate
+    kernel when slate-kernel-setup says it is due. With Secure Boot on, the
     key is queued and the boot screen shows the code for the blue screen of the
     restart; a key restarts, no key withdraws the request and the start goes
     on (never a loop of restarts nobody sees). Without Secure Boot the kernel
@@ -1752,19 +1752,19 @@ def kernel_switch():
     _, status, _ = run([KERNEL_SETUP, "status"], timeout=120)
     if status.strip() == "no-secure-boot" and run(["nm-online", "-q", "-t", "60"], timeout=90)[0] != 0:
         # the kernel may have to be downloaded: the next start, not a try
-        log("raye-update: no network for the Raye kernel, next start")
+        log("slate-update: no network for the Slate kernel, next start")
         return "offline"
     _count_kernel_switch_try(tries + 1)
     rc, out, err = run([KERNEL_SETUP, "enroll"], timeout=1800)
     if rc != 0:
-        log(f"raye-update: the switch to the Raye kernel did not start: {(out + err)[-300:]}")
+        log(f"slate-update: the switch to the Slate kernel did not start: {(out + err)[-300:]}")
         return "failed"
     code = out.strip()
     if re.fullmatch(r"[0-9]{6}", code):
         minutes = KERNEL_KEY_WAIT // 60
         splash = plymouth_running()
         if splash:
-            message = f"--text=raye:kernel-code:{code}:{minutes}"
+            message = f"--text=slate:kernel-code:{code}:{minutes}"
             plymouth("display-message", message)
             pressed = run(["plymouth", "watch-keystroke"], timeout=KERNEL_KEY_WAIT)[0] == 0
         else:
@@ -1779,8 +1779,8 @@ def kernel_switch():
         run(["mokutil", "--revoke-import"], timeout=60)
         if splash:
             plymouth("hide-message", message)
-            plymouth("display-message", "--text=raye:clear")
-        log("raye-update: nobody pressed a key for the Raye key code, asked again next start")
+            plymouth("display-message", "--text=slate:clear")
+        log("slate-update: nobody pressed a key for the Slate key code, asked again next start")
         return "left"
     show_kernel_installed()
     power("restart")
@@ -1795,7 +1795,7 @@ def power(then):
     r = subprocess.run(["systemctl", "--no-block", "poweroff" if then == "shutdown" else "reboot"],
                        capture_output=True, text=True)
     if r is not None and getattr(r, "returncode", 0) != 0:
-        log(f"raye-update: the restart was refused: {(r.stderr or r.stdout or '').strip()[-300:]}")
+        log(f"slate-update: the restart was refused: {(r.stderr or r.stdout or '').strip()[-300:]}")
         return False
     return True
 
@@ -1875,7 +1875,7 @@ def installed_packages(names):
 
 
 def obsolete_plan(coming=()):
-    """apt install arguments that swap out what Raye no longer uses, [] when
+    """apt install arguments that swap out what Slate no longer uses, [] when
     there is nothing to do. `coming`: names the pending set brings in."""
     args = []
     for entry in OBSOLETE:
@@ -1886,8 +1886,8 @@ def obsolete_plan(coming=()):
         if gone and entry.get("image_only"):
             chosen = installed_by_a_person(gone)
             gone = [n for n in gone if n not in chosen]
-        if gone and entry.get("raye_brought"):
-            brought = brought_by_raye(gone)
+        if gone and entry.get("slate_brought"):
+            brought = brought_by_slate(gone)
             gone = [n for n in gone if n in brought]
         if gone:
             args += [n for n in entry["add"] if n not in have] + [n + "-" for n in gone]
@@ -1924,14 +1924,14 @@ def installed_by_a_person(names):
     return found
 
 
-def brought_by_raye(names):
+def brought_by_slate(names):
     """The names among `names` that apt's history shows only coming in as
     a dependency (", automatic") of an install no person asked for (no
-    Requested-By line: Raye Update runs as root on its own). One record of
+    Requested-By line: Slate Update runs as root on its own). One record of
     a person's install, or a history that cannot be read, keeps a name out:
     in doubt, nothing is removed."""
     import gzip
-    raye, person = set(), set()
+    slate, person = set(), set()
     try:
         files = sorted(f for f in os.listdir(APT_HISTORY) if f.startswith("history.log"))
     except OSError:
@@ -1957,8 +1957,8 @@ def brought_by_raye(names):
                     if asked or "automatic" not in item or m.group(1) == "Reinstall":
                         person.add(pkg)
                     else:
-                        raye.add(pkg)
-    return raye - person
+                        slate.add(pkg)
+    return slate - person
 
 
 def parse_removals(output):
@@ -1977,12 +1977,12 @@ def remove_obsolete():
     rc, out, err = run(["apt-get", "-s", *apt_opts(), "--no-download", "install", *args])
     removals = parse_removals(out or "")
     if rc != 0 or not set(removals) <= allowed:
-        log("raye-update: left the old packages alone, apt would remove more: %s"
+        log("slate-update: left the old packages alone, apt would remove more: %s"
             % " ".join(sorted(set(removals) - allowed) or [(err or out or "")[-200:]]))
         return False
     rc, out, err = run(["apt-get", *apt_opts(), "-y", "--no-download", "install", *args])
     if rc != 0:
-        log("raye-update: could not remove the old packages: %s" % (out + err)[-400:])
+        log("slate-update: could not remove the old packages: %s" % (out + err)[-400:])
         return False
     return True
 
@@ -2004,7 +2004,7 @@ def clean_downloads(keep=(), archives=None):
         try:
             fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            log("raye-update: the package cache is in use, it is cleaned next time")
+            log("slate-update: the package cache is in use, it is cleaned next time")
             return 0
         for name in os.listdir(archives):
             if not name.endswith(".deb") or name.split("_", 1)[0] in keep:
@@ -2033,7 +2033,7 @@ def old_wine_running():
 
 def swap_left_over(swap=True):
     """The swap a start-up install could not do. The 0.3 release downloaded
-    the set that brought raye-wine in and knew nothing of raye-wine-compat,
+    the set that brought slate-wine in and knew nothing of slate-wine-compat,
     so the 0.5 install found it missing. Fetch it now; swap in use unless
     a restart is due anyway or a program of the old build still runs."""
     args = obsolete_plan()
@@ -2282,10 +2282,10 @@ def check(state, now=None, lists_timeout=3600, firmware=True, asked=False):
             # the timer checks four times a day: say it when it changes, so
             # the line that matters is not buried under identical ones
             for s in broken:
-                log(f"raye-update: {s['uri']} could not be read ({s['problem']})")
+                log(f"slate-update: {s['uri']} could not be read ({s['problem']})")
             for s in state.brokenSources:
                 if not any(b["uri"] == s["uri"] for b in broken):
-                    log(f"raye-update: {s['uri']} can be read again")
+                    log(f"slate-update: {s['uri']} can be read again")
         state.brokenSources = broken
     if pending is None:
         if is_lock_error(err):
@@ -2344,7 +2344,7 @@ def download(state, gaming=None, asked=False, timeout=None):
             # a file the archive replaced since the lists were read (a newer
             # version came out, the old one left): read the lists again and
             # take the newest, once
-            log("raye-update: a newer version came out during the download, it is taken instead")
+            log("slate-update: a newer version came out during the download, it is taken instead")
             total = bytes_to_download()
             state.totalBytes = total
             rc, out = _fetch(state, total, timeout) if total else (0, "")
@@ -2357,7 +2357,7 @@ def download(state, gaming=None, asked=False, timeout=None):
         run(["apt-get", *apt_opts(), "-y", "-d", "install", *swap])
     if state.firmware and not download_firmware(state.firmware):
         # the packages are ready; the firmware is tried again at the next check
-        log("raye-update: a firmware update could not be downloaded")
+        log("slate-update: a firmware update could not be downloaded")
     state.phase, state.waitReason, state.error = "ready", "", None
     state.readyId = ready_key(state.pending, state.firmware)
     state.needsRestart = restart_left(state)
@@ -2421,7 +2421,7 @@ def keep_what_arrived(state, out):
         set_error(state, code, out)
         return False
     missed = [p["name"] for p in state.pending if p not in have]
-    log(f"raye-update: {len(missed)} updates did not download, they are tried again later: "
+    log(f"slate-update: {len(missed)} updates did not download, they are tried again later: "
         + ", ".join(missed[:12]) + (f" ({out.strip().splitlines()[-1][-200:]})" if out.strip() else ""))
     state.pending, state.count = have, len(have)
     settle(state, have, state.firmware, cached=True)
@@ -2472,9 +2472,9 @@ def offline_names(pending):
 DPKG_STATUS = "/var/lib/dpkg/status"
 
 
-def is_raye(p):
-    """An update from the Raye archive."""
-    return p.get("origin", "").startswith("Raye:")
+def is_slate(p):
+    """An update from the Slate archive."""
+    return p.get("origin", "").startswith("Slate:")
 
 
 def _base(name):
@@ -2496,20 +2496,20 @@ def kept_back(output):
     return names
 
 
-def whole_raye_sources(pending, offline, cached=False, extra=()):
-    """`offline`, and with it every other update of the Raye archive built
+def whole_slate_sources(pending, offline, cached=False, extra=()):
+    """`offline`, and with it every other update of the Slate archive built
     from the same source as one that cannot install now (it needs a
-    restart, or apt keeps it back). Raye's binary packages of one source
-    are made to work together: raye-desktop 1.0 named a helper that only
-    raye-system 1.0 has, and taking the first without the second left a
+    restart, or apt keeps it back). Slate's binary packages of one source
+    are made to work together: slate-desktop 1.0 named a helper that only
+    slate-system 1.0 has, and taking the first without the second left a
     PC without a sign-in screen (2026-11-19). Ubuntu's packages are left
     as they are, phasing and all. `extra`: what the upgrade also names (the
-    newer Raye kernel), so it is seen as part of the plan."""
+    newer Slate kernel), so it is seen as part of the plan."""
     offline = set(offline)
-    raye = {_base(p["name"]) for p in pending if is_raye(p)}
-    if not raye:
+    slate = {_base(p["name"]) for p in pending if is_slate(p)}
+    if not slate:
         return offline
-    sources = package_sources(raye)
+    sources = package_sources(slate)
     for _ in range(4):
         waiting = {sources[_base(p["name"])] for p in pending
                    if p["name"] in offline and _base(p["name"]) in sources}
@@ -2560,16 +2560,16 @@ def dpkg_installed(path=None):
     return found
 
 
-def split_raye_sources(pending, installed=None):
-    """Raye sources installed at two versions at once: one of their
+def split_slate_sources(pending, installed=None):
+    """Slate sources installed at two versions at once: one of their
     packages newer than another one that waits for a restart. Only an
-    install in use that took part of a source does that (the Raye Update of
+    install in use that took part of a source does that (the Slate Update of
     0.5 did, on the way to 1.0 Beta). A package an older version left
     behind (older than the rest) does not count."""
     installed = dpkg_installed() if installed is None else installed
     split = set()
     for p in pending:
-        if not is_raye(p) or not p.get("restart", True):
+        if not is_slate(p) or not p.get("restart", True):
             continue
         mine = installed.get(_base(p["name"]))
         if not mine:
@@ -2581,21 +2581,21 @@ def split_raye_sources(pending, installed=None):
     return split
 
 
-# Raye releases known to break a PC (1.0.1: the taskbar froze some desktops,
+# Slate releases known to break a PC (1.0.1: the taskbar froze some desktops,
 # mouse and keyboard included). When one is installed and a newer version
 # waits, nobody can be asked to click: the fix is armed at once and the PC
 # restarts on its own a few minutes later to install it.
-BROKEN_RELEASES = {"raye-shell": ("1.0.1",)}
+BROKEN_RELEASES = {"slate-shell": ("1.0.1",)}
 BROKEN_RESTART_DELAY = 300
 
 
 def broken_installed(pending, installed=None):
-    """Names of the Raye packages installed at a release known to break a
+    """Names of the Slate packages installed at a release known to break a
     PC, for which a newer version waits in `pending`."""
     installed = dpkg_installed() if installed is None else installed
     out = set()
     for p in pending:
-        if not is_raye(p):
+        if not is_slate(p):
             continue
         name = _base(p["name"])
         bad = BROKEN_RELEASES.get(name, ())
@@ -2613,7 +2613,7 @@ def arm_broken(state, now, link=None, target=None):
         return False
     if arm(state, "restart", now + BROKEN_RESTART_DELAY, now, link, target) != 0:
         return False
-    log("raye-update: " + ", ".join(sorted(broken))
+    log("slate-update: " + ", ".join(sorted(broken))
         + " is a release that breaks some PCs: its fix installs at a restart in a few minutes")
     return True
 
@@ -2675,7 +2675,7 @@ def live_set(pending, pins=None, offline=None, cached=False):
     Empty when that cannot be worked out. `cached`: only from what is
     downloaded, as the install itself does; a check plans with everything."""
     if offline is None:
-        offline = whole_raye_sources(pending, offline_names(pending), cached)
+        offline = whole_slate_sources(pending, offline_names(pending), cached)
     if all(p["name"] in offline for p in pending):
         return set()
     if pins is None:
@@ -2793,9 +2793,9 @@ def dpkg_needs_repair():
 
 
 # Ubuntu's NVIDIA DKMS package builds the driver on the PC for each kernel.
-# The Raye kernel is built with Clang, which DKMS cannot use there, so the
-# build fails and leaves dpkg broken at each update. Raye's prebuilt modules
-# (linux-modules-nvidia-<branch>-raye) provide nvidia-dkms-<branch> for the
+# The Slate kernel is built with Clang, which DKMS cannot use there, so the
+# build fails and leaves dpkg broken at each update. Slate's prebuilt modules
+# (linux-modules-nvidia-<branch>-slate) provide nvidia-dkms-<branch> for the
 # driver and take its place.
 _NV_DKMS = re.compile(r"^nvidia-dkms-(\d+(?:-server)?(?:-open)?)$")
 
@@ -2819,31 +2819,31 @@ def _dpkg_states(pattern):
 
 
 def swap_nvidia_dkms():
-    """Replace NVIDIA's DKMS package with Raye's prebuilt modules on a PC
-    with a Raye kernel. Only when the archive has them for that driver and
+    """Replace NVIDIA's DKMS package with Slate's prebuilt modules on a PC
+    with a Slate kernel. Only when the archive has them for that driver and
     apt removes nothing else. True when a swap was done."""
-    if not any(_RAYE_IMAGE.match(p) for p in _dpkg_states("linux-image-*")):
+    if not any(_SLATE_IMAGE.match(p) for p in _dpkg_states("linux-image-*")):
         return False
     done = False
     for name in sorted(_dpkg_states("nvidia-dkms-*")):
         branch = nvidia_dkms_branch(name)
         if not branch:
             continue
-        modules = f"linux-modules-nvidia-{branch}-raye"
+        modules = f"linux-modules-nvidia-{branch}-slate"
         if run(["apt-cache", "show", modules], timeout=120)[0] != 0:
-            log(f"raye-update: {name} cannot build for the Raye kernel and Raye has no {modules}")
+            log(f"slate-update: {name} cannot build for the Slate kernel and Slate has no {modules}")
             continue
         cmd = ["apt-get", *apt_opts(), "-y", "install", modules, f"{name}-"]
         rc, sim, err = run([cmd[0], "-s", *cmd[1:]], timeout=600)
         removed = _REMV.findall(sim or "")
         if rc != 0 or removed != [name]:
-            log(f"raye-update: {name} stays, the swap to {modules} would remove "
+            log(f"slate-update: {name} stays, the swap to {modules} would remove "
                 f"{', '.join(removed) or 'nothing'}: {((sim or '') + (err or ''))[-300:]}")
             continue
-        log(f"raye-update: {name} replaced by {modules} (DKMS cannot build for the Raye kernel)")
+        log(f"slate-update: {name} replaced by {modules} (DKMS cannot build for the Slate kernel)")
         rc, out, err = run([*DISK_FAIR, *cmd], timeout=None)
         if rc != 0:
-            log(f"raye-update: the swap to {modules} failed: {((out or '') + (err or ''))[-400:]}")
+            log(f"slate-update: the swap to {modules} failed: {((out or '') + (err or ''))[-400:]}")
             continue
         done = True
     return done
@@ -2852,7 +2852,7 @@ def swap_nvidia_dkms():
 def _busy_now(state, phase):
     """Another install took dpkg during the repair: not a failure, the next
     run looks again once it is done."""
-    log("raye-update: another install is under way, the repair waits for it")
+    log("slate-update: another install is under way, the repair waits for it")
     state.phase = phase if phase not in ("error", "repairing") else "idle"
     state.error = None
     save_run(state)
@@ -2866,12 +2866,12 @@ def heal(state):
     why. Never removes a protected package and never kills dpkg on a timer:
     a slow hard disk takes the time it takes."""
     if dpkg_busy():
-        log("raye-update: another install is under way, nothing to repair")
+        log("slate-update: another install is under way, nothing to repair")
         return True
     swap_nvidia_dkms()
     if not dpkg_needs_repair():
         return True
-    log("raye-update: an earlier update was interrupted, repairing it")
+    log("slate-update: an earlier update was interrupted, repairing it")
     phase = state.phase
     state.phase, state.waitReason = "repairing", ""
     save_run(state)
@@ -2880,11 +2880,11 @@ def heal(state):
     if rc != 0:
         if is_lock_error(out + err) or dpkg_busy():
             return _busy_now(state, phase)
-        log(f"raye-update: dpkg --configure -a: {(out + err)[-400:]}")
+        log(f"slate-update: dpkg --configure -a: {(out + err)[-400:]}")
     plan, sim = _left_to_fix()
     hit = protected_removed(sim)
     if hit:
-        log(f"raye-update: the repair would remove {hit}, it is not done: {sim[-400:]}")
+        log(f"slate-update: the repair would remove {hit}, it is not done: {sim[-400:]}")
         set_error(state, "repair-failed", f"repairing would remove {hit}")
         return False
     if plan:
@@ -2893,7 +2893,7 @@ def heal(state):
         rc, out, err = run([*DISK_FAIR, "apt-get", *apt_opts(), "-o", "Acquire::Retries=8",
                             "-y", "-f", "install"], timeout=None)
         if rc != 0:
-            log(f"raye-update: apt-get -f install: {(out + err)[-400:]}")
+            log(f"slate-update: apt-get -f install: {(out + err)[-400:]}")
             run([*DISK_FAIR, "dpkg", "--configure", "-a",
                  "--force-confdef", "--force-confold"], timeout=None)
         sim = (out or "") + (err or "") + sim
@@ -2901,10 +2901,10 @@ def heal(state):
         if dpkg_busy() or is_lock_error(sim):
             return _busy_now(state, phase)
         name = failing_package(sim) or failing_package(run(["dpkg", "--audit"], timeout=600)[1])
-        log(f"raye-update: the interrupted update could not be repaired ({name or 'no package named'})")
+        log(f"slate-update: the interrupted update could not be repaired ({name or 'no package named'})")
         set_error(state, "repair-failed", name or sim[-300:])
         return False
-    log("raye-update: the interrupted update is repaired")
+    log("slate-update: the interrupted update is repaired")
     state.phase = phase if phase not in ("error", "repairing") else "idle"
     state.error = None
     save_run(state)
@@ -2912,21 +2912,21 @@ def heal(state):
 
 
 def update_myself_first(state, argv=None, execve=None):
-    """A newer Raye Update installs on its own, before anything else, and
+    """A newer Slate Update installs on its own, before anything else, and
     the run starts again on its code: a bug in this one cannot keep back
     its own fix. Once per run."""
-    if os.environ.get("RAYE_UPDATE_AGAIN") or \
-            not any(p["name"].split(":", 1)[0] == "raye-update" for p in state.pending):
+    if os.environ.get("SLATE_UPDATE_AGAIN") or \
+            not any(p["name"].split(":", 1)[0] == "slate-update" for p in state.pending):
         return False
-    log("raye-update: a newer Raye Update installs first")
+    log("slate-update: a newer Slate Update installs first")
     rc, out, err = run([*DISK_FAIR, "apt-get", *apt_opts(), "-y", "install", "--only-upgrade",
-                        "raye-update"], timeout=None)
+                        "slate-update"], timeout=None)
     if rc != 0:
-        log(f"raye-update: it could not install first, this one carries on: {(out + err)[-400:]}")
+        log(f"slate-update: it could not install first, this one carries on: {(out + err)[-400:]}")
         return False
     save_run(state)
     argv = sys.argv if argv is None else argv
-    (execve or os.execve)(SELF, [SELF, *argv[1:]], {**os.environ, "RAYE_UPDATE_AGAIN": "1"})
+    (execve or os.execve)(SELF, [SELF, *argv[1:]], {**os.environ, "SLATE_UPDATE_AGAIN": "1"})
     return True
 
 
@@ -2940,23 +2940,23 @@ def _policy_versions(name):
 
 def rescue_myself(argv=None, execve=None):
     """A repair that cannot finish (a package whose script fails each time)
-    must not keep back the Raye Update that knows how to fix it: a newer one
+    must not keep back the Slate Update that knows how to fix it: a newer one
     installs, even if dpkg fails on that other package, and the run starts
     again on its code. Once per run."""
-    if os.environ.get("RAYE_UPDATE_AGAIN"):
+    if os.environ.get("SLATE_UPDATE_AGAIN"):
         return False
     update_lists()
-    installed, candidate = _policy_versions("raye-update")
+    installed, candidate = _policy_versions("slate-update")
     if not installed or not candidate or not version_newer(candidate, installed):
         return False
-    log(f"raye-update: the repair failed, Raye Update {candidate} installs first")
+    log(f"slate-update: the repair failed, Slate Update {candidate} installs first")
     rc, out, err = run([*DISK_FAIR, "apt-get", *apt_opts(), "-y", "install", "--only-upgrade",
-                        "raye-update"], timeout=None)
-    if _policy_versions("raye-update")[0] != candidate:
-        log(f"raye-update: Raye Update {candidate} could not install: {((out or '') + (err or ''))[-400:]}")
+                        "slate-update"], timeout=None)
+    if _policy_versions("slate-update")[0] != candidate:
+        log(f"slate-update: Slate Update {candidate} could not install: {((out or '') + (err or ''))[-400:]}")
         return False
     argv = sys.argv if argv is None else argv
-    (execve or os.execve)(SELF, [SELF, *argv[1:]], {**os.environ, "RAYE_UPDATE_AGAIN": "1"})
+    (execve or os.execve)(SELF, [SELF, *argv[1:]], {**os.environ, "SLATE_UPDATE_AGAIN": "1"})
     return True
 
 
@@ -2971,7 +2971,7 @@ def install_live(state, asked=False, gaming=None, now=None):
     reason = why_wait(on_ac, battery, False if asked else is_metered(),
                       False if asked else (is_gaming() if gaming is None else gaming))
     if reason:
-        log(f"raye-update: updates that need no restart wait ({reason})")
+        log(f"slate-update: updates that need no restart wait ({reason})")
         # kept with phase ready: readers say why Install now did nothing
         state.waitReason = reason
         return state
@@ -2983,7 +2983,7 @@ def install_live(state, asked=False, gaming=None, now=None):
         return state
     if not live_waiting(state):
         return state
-    offline = whole_raye_sources(state.pending, offline_names(state.pending), cached=True)
+    offline = whole_slate_sources(state.pending, offline_names(state.pending), cached=True)
     with pins_file(state.pending, offline) as pins:
         # the install reads the very file its simulation read
         return _install_live(state, pins, offline, now)
@@ -3022,7 +3022,7 @@ def catch_up_live(state, asked=False, gaming=None, now=None):
         return False
     if state.phase == "error":
         # apt keeps the lists it had: the download is the newest it knows
-        log("raye-update: the lists could not be read again, the downloaded set installs")
+        log("slate-update: the lists could not be read again, the downloaded set installs")
         _restore(state, saved)
         return True
     if state.pending and (not state.readyId or bytes_to_download()):
@@ -3099,7 +3099,7 @@ def _install_live(state, pins, offline, now):
         state.phase, state.installPercent = "ready", 0
         return state
     if rc != 0:
-        log(f"raye-update: updates could not install in use, they wait for a restart: {out[-400:]}")
+        log(f"slate-update: updates could not install in use, they wait for a restart: {out[-400:]}")
         repair_dpkg()
     restore_point_after(point)
     clear_marks(state)
@@ -3121,11 +3121,11 @@ def _install_live(state, pins, offline, now):
         try:
             relaunch_updated_apps(installed)
         except Exception as e:     # never let this fail the install
-            log(f"raye-update: apps were not opened again: {e}")
+            log(f"slate-update: apps were not opened again: {e}")
         try:
             restart_user_units(installed)
         except Exception as e:
-            log(f"raye-update: services were not started again: {e}")
+            log(f"slate-update: services were not started again: {e}")
         waiting = {p["name"].split(":", 1)[0] for p in left}
         if waiting:
             # what swaps out old packages is downloaded with them for the restart
@@ -3142,22 +3142,22 @@ def _install_live(state, pins, offline, now):
     return state
 
 
-# Raye's own apps that keep nothing unsaved: once updated in use, an open one
+# Slate's own apps that keep nothing unsaved: once updated in use, an open one
 # is closed and opened again, so the new version works at once instead of
 # after the next sign-in. Apps where a person writes (Notepad...) are never
 # closed: they could lose work.
 RELAUNCH = {
-    "raye-files": ("dolphin",),
-    "raye-settings": ("raye-settings", "systemsettings"),
+    "slate-files": ("dolphin",),
+    "slate-settings": ("slate-settings", "systemsettings"),
     # the account pages of Settings import it
-    "qml6-module-org-raye-account": ("raye-settings", "systemsettings"),
-    "raye-store": ("raye-store", "plasma-discover"),
-    "raye-taskmanager": ("raye-taskmanager",),
+    "qml6-module-org-slate-account": ("slate-settings", "systemsettings"),
+    "slate-store": ("slate-store", "plasma-discover"),
+    "slate-taskmanager": ("slate-taskmanager",),
 }
 
 # what an app opens on when it comes back: Settings was closed while the
-# person watched Raye Update, so it reopens there
-RELAUNCH_ARGS = {"raye-settings": ("--page", "update")}
+# person watched Slate Update, so it reopens there
+RELAUNCH_ARGS = {"slate-settings": ("--page", "update")}
 
 
 def relaunch_command(program):
@@ -3190,7 +3190,7 @@ def running_apps(updated, proc="/proc"):
 
 def relaunch_updated_apps(updated, proc="/proc", kill=os.kill, runner=None,
                           alive=None, sleep=time.sleep, user_of=None):
-    """Close the updated Raye apps that are open and open them again in the
+    """Close the updated Slate apps that are open and open them again in the
     same session. Returns what was opened again, as (user, program)."""
     runner = runner or run
     alive = alive or (lambda pid: os.path.exists(os.path.join(proc, str(pid))))
@@ -3217,15 +3217,15 @@ def relaunch_updated_apps(updated, proc="/proc", kill=os.kill, runner=None,
         if rc == 0:
             done.append((user, program))
         else:
-            log(f"raye-update: could not open {program} again for {user}: {err[-200:]}")
+            log(f"slate-update: could not open {program} again for {user}: {err[-200:]}")
     return done
 
 
 # user services started again once their package installed in use: the old
 # copy keeps running otherwise until the next sign-in
 USER_UNITS = {
-    "raye-polkit-agent": ("raye-polkit-agent.service",),
-    "raye-account": ("raye-accountd.service",),
+    "slate-polkit-agent": ("slate-polkit-agent.service",),
+    "slate-account": ("slate-accountd.service",),
 }
 
 
@@ -3256,13 +3256,13 @@ def restart_user_units(updated, runner=None, users=None):
         rc, _, err = runner(["systemctl", f"--machine={user}@.host", "--user", "try-restart",
                              *units], timeout=60)
         if rc != 0:
-            log(f"raye-update: could not start {' '.join(units)} again for {user}: {err[-200:]}")
+            log(f"slate-update: could not start {' '.join(units)} again for {user}: {err[-200:]}")
     return list(users)
 
 
 def start_live(asked=False):
     """In a unit of its own: an upgrade of this package must not stop it."""
-    unit = "raye-update-live@now.service" if asked else "raye-update-live@auto.service"
+    unit = "slate-update-live@now.service" if asked else "slate-update-live@auto.service"
     run(["systemctl", "start", "--no-block", unit], timeout=60)
 
 
@@ -3320,12 +3320,12 @@ def restart_decision(state, now, hour, gaming, on_ac=True):
 # --- arming the install at start-up -----------------------------------------
 
 def offline_owner(link=None, target=None):
-    """'raye' when /system-update is ours, 'other' when another tool armed it, None."""
+    """'slate' when /system-update is ours, 'other' when another tool armed it, None."""
     link, target = link or OFFLINE_LINK, target or OFFLINE_TARGET
     if not os.path.lexists(link):
         return None
     try:
-        return "raye" if os.readlink(link) == target else "other"
+        return "slate" if os.readlink(link) == target else "other"
     except OSError:
         return "other"
 
@@ -3343,7 +3343,7 @@ def arm(state, then, at=0, now=None, link=None, target=None):
     os.makedirs(os.path.dirname(target), exist_ok=True)
     with open(target, "w") as f:
         f.write(state.readyId + "\n")
-    tmp = link + ".raye-update"
+    tmp = link + ".slate-update"
     if os.path.lexists(tmp):
         os.unlink(tmp)
     os.symlink(target, tmp)
@@ -3355,7 +3355,7 @@ def arm(state, then, at=0, now=None, link=None, target=None):
 
 def disarm(state, link=None, target=None):
     link, target = link or OFFLINE_LINK, target or OFFLINE_TARGET
-    if offline_owner(link, target) == "raye":
+    if offline_owner(link, target) == "slate":
         os.unlink(link)
     try:
         os.unlink(target)
@@ -3376,7 +3376,7 @@ def disarm_if_empty(state, link=None, target=None):
         state.readyId = ""
         disarm(state, link, target)
         save(state)
-    log("raye-update: nothing is left for the next start, the restart install is cancelled")
+    log("slate-update: nothing is left for the next start, the restart install is cancelled")
     return True
 
 
@@ -3417,7 +3417,7 @@ def install_packages(on_percent, followups=None, on_item=None):
     # instead of failing the whole install with "unable to fetch". apt only
     # ever takes the version its lists name: an older file in the cache is
     # never installed in place of a newer one it could not download.
-    followups = raye_kernel_followups() if followups is None else followups
+    followups = slate_kernel_followups() if followups is None else followups
     plan, held = start_up_holds(followups)
     with contextlib.ExitStack() as stack:
         pins = stack.enter_context(pins_file(plan, held)) if held else []
@@ -3433,23 +3433,23 @@ def install_packages(on_percent, followups=None, on_item=None):
             rc, again = run_with_status(cmd, on_status)
             out = again if rc == 0 else out + again
     if rc == 0:
-        settle_raye_kernels(followups)
+        settle_slate_kernels(followups)
     return rc == 0, out
 
 
 def start_up_holds(followups=()):
     """(plan, names held) for the install at start-up. The lists may be
     newer than the download (read again, then the PC stopped before the
-    download ended): a Raye source of which only part of the newest version
+    download ended): a Slate source of which only part of the newest version
     is downloaded waits whole, never installed in part (the rule of
-    whole_raye_sources, at start-up too). Nothing held when nothing needs it."""
+    whole_slate_sources, at start-up too). Nothing held when nothing needs it."""
     rc, out, _ = run(["apt-get", "-s", *apt_opts(), *upgrade_args(followups)])
     plan = parse_simulation(out) if rc == 0 else []
-    if not any(is_raye(p) for p in plan):
+    if not any(is_slate(p) for p in plan):
         return plan, set()
-    held = whole_raye_sources(plan, set(), cached=True, extra=followups)
+    held = whole_slate_sources(plan, set(), cached=True, extra=followups)
     if held:
-        log("raye-update: waits until all of it is downloaded: " + ", ".join(sorted(held)))
+        log("slate-update: waits until all of it is downloaded: " + ", ".join(sorted(held)))
     return plan, held
 
 
@@ -3463,31 +3463,31 @@ def install_firmware(firmware, cache=None):
     for f in firmware:
         if f not in ready:
             why = "not downloaded" if not firmware_ready(f, cache) else "the charger is not plugged in"
-            log(f"raye-update: skipping firmware for {f['device']}: {why}")
+            log(f"slate-update: skipping firmware for {f['device']}: {why}")
     if not ready:
         return False
     # 0 bound for the new firmware, 3 no disk bound to the TPM here, 127 not
     # installed; anything else and the disk would ask for its password
-    rc, out, err = run([RAYE_TPM, "prepare-firmware"], timeout=600)
+    rc, out, err = run([SLATE_TPM, "prepare-firmware"], timeout=600)
     if rc not in (0, 3, 127):
         # the disk would ask for its password at the next start
-        log(f"raye-update: skipping firmware, the TPM could not be prepared: {(out + err)[-400:]}")
+        log(f"slate-update: skipping firmware, the TPM could not be prepared: {(out + err)[-400:]}")
         return False
     ok = len(ready) == len(firmware)
     for i, f in enumerate(ready, 1):
         if len(ready) > 1:
-            plymouth("display-message", f"--text=raye:firmware-step:{i}:{len(ready)}")
+            plymouth("display-message", f"--text=slate:firmware-step:{i}:{len(ready)}")
         rc, out, err = run(["fwupdmgr", "local-install", firmware_file(f, cache), f["deviceId"],
                             "--assume-yes", "--no-reboot-check", "--no-unreported-check",
                             "--no-metadata-check"], timeout=3600)
         if rc != 0:
-            log(f"raye-update: firmware for {f['device']} failed ({rc}): {(out + err)[-400:]}")
+            log(f"slate-update: firmware for {f['device']} failed ({rc}): {(out + err)[-400:]}")
             ok = False
     # fwupd writes db/dbx as it installs: bind the disk to what they are now.
     # If this fails, the TPM protection suspended above covers the next start.
-    rc, out, err = run([RAYE_TPM, "prepare-firmware"], timeout=600)
+    rc, out, err = run([SLATE_TPM, "prepare-firmware"], timeout=600)
     if rc not in (0, 3, 127):
-        log(f"raye-update: the TPM opens the next start through its suspension: {(out + err)[-400:]}")
+        log(f"slate-update: the TPM opens the next start through its suspension: {(out + err)[-400:]}")
     return ok
 
 
@@ -3538,7 +3538,7 @@ def after_install(state, then, before):
         return "shutdown"
     if restart_reasons(state, before, boot_files()):
         return "restart"
-    plymouth("display-message", "--text=raye:mode:boot")
+    plymouth("display-message", "--text=slate:mode:boot")
     return "continue"
 
 
@@ -3563,17 +3563,17 @@ def shutdown_screen(link=None, target=None):
             if arm(state, armed.get("then", "restart"), armed.get("at", 0),
                    link=link, target=target) == 0:
                 save(state)
-                log("raye-update: the update waiting for the next start had been"
+                log("slate-update: the update waiting for the next start had been"
                     " disarmed by another tool, it is set again")
-    if offline_owner(link, target) == "raye":
-        plymouth("display-message", "--text=raye:mode:prepare")
+    if offline_owner(link, target) == "slate":
+        plymouth("display-message", "--text=slate:mode:prepare")
     return 0
 
 
 def restart_after_install():
     """Restart with the ring still turning: the screen says "Restarting"
     instead of plymouth quitting and the reboot one starting from frame 0."""
-    plymouth("display-message", "--text=raye:mode:reboot")
+    plymouth("display-message", "--text=slate:mode:reboot")
     power("restart")
 
 
@@ -3584,12 +3584,12 @@ def continue_boot():
     caller then restarts."""
     rc, _, err = run(["systemctl", "daemon-reload"], timeout=120)
     if rc != 0:
-        log(f"raye-update: reload failed, restarting instead: {err[-300:]}")
+        log(f"slate-update: reload failed, restarting instead: {err[-300:]}")
         return False
     rc, out, _ = run(["systemctl", "show", "--property=Id", "--value", "default.target"], timeout=30)
     target = out.strip()
     if rc != 0 or not target or target == "system-update.target":
-        log(f"raye-update: the start-up still goes to {target or 'nothing'}, restarting instead")
+        log(f"slate-update: the start-up still goes to {target or 'nothing'}, restarting instead")
         return False
     # plymouth-quit.service hands the screen over once the sign-in screen
     # starts; quitting here froze the ring for the whole desktop start
@@ -3597,7 +3597,7 @@ def continue_boot():
     # hardware (the guest agent, Bluetooth), which nothing would start again
     rc, _, err = run(["systemctl", "--no-block", "start", "default.target"], timeout=60)
     if rc != 0:
-        log(f"raye-update: could not go on to {target}, restarting instead: {err[-300:]}")
+        log(f"slate-update: could not go on to {target}, restarting instead: {err[-300:]}")
         return False
     return True
 
@@ -3615,11 +3615,11 @@ def restore_point_before(now=None):
         pass
     day = time.strftime("%Y-%m-%d", time.localtime(now))
     rc, out, err = run([*SNAPPER, "create", "-t", "pre", "-p", "-c", "number",
-                        "-d", f"Before updates of {day}", "-u", "important=yes,raye=update"],
+                        "-d", f"Before updates of {day}", "-u", "important=yes,slate=update"],
                        timeout=600)
     number = out.strip()
     if rc != 0 or not number.isdigit():
-        log(f"raye-update: no restore point before the updates: {(out + err)[-400:]}")
+        log(f"slate-update: no restore point before the updates: {(out + err)[-400:]}")
         return 0
     os.makedirs(os.path.dirname(RESTORE_POINT), exist_ok=True)
     with open(RESTORE_POINT, "w") as f:
@@ -3631,9 +3631,9 @@ def restore_point_after(number):
     if number:
         rc, out, err = run([*SNAPPER, "create", "-t", "post", "--pre-number", str(number),
                             "-c", "number", "-d", "After updates",
-                            "-u", "important=yes,raye=update"], timeout=600)
+                            "-u", "important=yes,slate=update"], timeout=600)
         if rc != 0:
-            log(f"raye-update: no restore point after the updates: {(out + err)[-400:]}")
+            log(f"slate-update: no restore point after the updates: {(out + err)[-400:]}")
     try:
         os.unlink(RESTORE_POINT)
     except OSError:
@@ -3645,7 +3645,7 @@ def install_offline(state, now=None, link=None, target=None):
     "continue" (go on to the desktop), "restart", "shutdown" or None (another
     tool armed the start-up, leave it)."""
     link, target = link or OFFLINE_LINK, target or OFFLINE_TARGET
-    if offline_owner(link, target) != "raye":
+    if offline_owner(link, target) != "slate":
         return None
     then = (state.armed or {}).get("then", "restart")
     state.installAttempts += 1
@@ -3660,20 +3660,20 @@ def install_offline(state, now=None, link=None, target=None):
     # the mode as a message: plymouth change-mode reads the script again
     # from the disk, where it is the English fallback, not the words of
     # the language the initramfs drew in
-    plymouth("display-message", "--text=raye:mode:updates")
+    plymouth("display-message", "--text=slate:mode:updates")
     screen = OfflineScreen()
     screen.progress(0)
     if interrupted or dpkg_half_configured():
-        plymouth("display-message", "--text=raye:finishing-updates")
+        plymouth("display-message", "--text=slate:finishing-updates")
     # the TPM, the restore point and dpkg's own repair hold the 0 a while
     screen.set_slow(True)
     coming = {p["name"] for p in state.pending} | {p["name"] for p in cached_set_plan()}
     if any(BOOT_CHAIN.match(n.split(":", 1)[0]) for n in coming):
-        # a new shim, GRUB or dbx can change PCR 7 in ways raye-tpm cannot predict:
+        # a new shim, GRUB or dbx can change PCR 7 in ways slate-tpm cannot predict:
         # the TPM opens the next start without it, then seals to it again
-        rc, out, err = run([RAYE_TPM, "suspend"], timeout=600)
+        rc, out, err = run([SLATE_TPM, "suspend"], timeout=600)
         if rc not in (0, 3, 127):
-            log(f"raye-update: the TPM could not be suspended, the disk may ask its password: "
+            log(f"slate-update: the TPM could not be suspended, the disk may ask its password: "
                 f"{(out + err)[-400:]}")
     point = restore_point_before(now)
     before = boot_files()
@@ -3687,7 +3687,7 @@ def install_offline(state, now=None, link=None, target=None):
     finally:
         APT_ENV.pop("DISABLE_APT_SNAPSHOT", None)
     if not ok:
-        log(f"raye-update: the install at start-up failed: {out[-1500:]}")
+        log(f"slate-update: the install at start-up failed: {out[-1500:]}")
         if dpkg_half_configured() and state.installAttempts < MAX_ATTEMPTS:
             # keep /system-update: the next start-up tries to finish
             install_error(state, out)
@@ -3703,7 +3703,7 @@ def install_offline(state, now=None, link=None, target=None):
     if state.firmware:
         # fwupd says nothing while it writes, often for a minute: the
         # screen shows the firmware words and the ring, not a number
-        plymouth("display-message", "--text=raye:mode:firmware-upgrade")
+        plymouth("display-message", "--text=slate:mode:firmware-upgrade")
         if install_firmware(state.firmware):
             fw_count = len(state.firmware)
         else:
@@ -3712,7 +3712,7 @@ def install_offline(state, now=None, link=None, target=None):
     skipped = still_pending(state.pending)
     if skipped:
         # not downloaded, or held back with something that was not: the next check offers them
-        log("raye-update: left for the next round: " + ", ".join(p["name"] for p in skipped))
+        log("slate-update: left for the next round: " + ", ".join(p["name"] for p in skipped))
     clean_downloads()
     screen.set_slow(False)
     screen.progress(100)
@@ -3735,7 +3735,7 @@ def install_error(state, out):
 
 
 def _finish(state, ok, now, link, target, firmware=0):
-    if offline_owner(link, target) == "raye":
+    if offline_owner(link, target) == "slate":
         os.unlink(link)
     try:
         os.unlink(target)
@@ -3759,7 +3759,7 @@ def _finish(state, ok, now, link, target, firmware=0):
 # --- taskbar progress (user side) -------------------------------------------
 
 def launcher_props(state):
-    """(progress 0..1, visible) for the Unity launcher entry of Raye Settings."""
+    """(progress 0..1, visible) for the Unity launcher entry of Slate Settings."""
     if state.phase == "downloading" and state.totalBytes > 0:
         return min(1.0, state.downloadedBytes / state.totalBytes), True
     return 0.0, False
@@ -3767,7 +3767,7 @@ def launcher_props(state):
 
 def emit_progress(progress, visible):
     props = f"{{'progress': <{progress:.3f}>, 'progress-visible': <{'true' if visible else 'false'}>}}"
-    subprocess.run(["gdbus", "emit", "--session", "--object-path", "/org/raye/update",
+    subprocess.run(["gdbus", "emit", "--session", "--object-path", "/org/slate/update",
                     "--signal", "com.canonical.Unity.LauncherEntry.Update",
                     f"'{SETTINGS_APP}'", props], capture_output=True, timeout=10)
 
@@ -3827,16 +3827,16 @@ def refresh_armed(state, now, lists_timeout=3600, download_timeout=None, asked=F
     set stays as it was (the newest this PC knows). When a newer version
     cannot be downloaded now, the start-up install leaves that package for
     the next round rather than install its older file (apt takes only what
-    its lists name), and a Raye source waits whole (start_up_holds).
+    its lists name), and a Slate source waits whole (start_up_holds).
 
-    A Raye source installed in part (an older Raye Update, 0.5 to 1.0 Beta)
+    A Slate source installed in part (an older Slate Update, 0.5 to 1.0 Beta)
     is finished first with what is downloaded: the sign-in screen depends
     on it, a newer version comes the round after."""
     if not state.armed or state.phase != "armed" or is_paused(state, now):
         return state
-    split = split_raye_sources(state.pending)
+    split = split_slate_sources(state.pending)
     if split:
-        log("raye-update: " + ", ".join(sorted(split))
+        log("slate-update: " + ", ".join(sorted(split))
             + " is finished at the next start before anything newer is looked for")
         return state
     saved = _copy(state)
@@ -3854,7 +3854,7 @@ def refresh_armed(state, now, lists_timeout=3600, download_timeout=None, asked=F
         return state
     newest = {(p["name"], p["to"]) for p in state.pending}
     if newest != {(p["name"], p["to"]) for p in saved.pending}:
-        log("raye-update: the update waiting for the next start now has the newest versions")
+        log("slate-update: the update waiting for the next start now has the newest versions")
     state.phase = "armed"
     save_run(state)
     return state
@@ -3864,7 +3864,7 @@ def run_auto(state, command, now):
     if ASK_RESTART:
         restart_check()
     if drop_store_apps(state):
-        log("raye-update: app updates belong to the Store, they leave this list: "
+        log("slate-update: app updates belong to the Store, they leave this list: "
             + ", ".join(a["name"] for a in state.storeApps[:12]))
         with locked():
             save(state)
@@ -3879,12 +3879,12 @@ def run_auto(state, command, now):
 
 def _run_auto(state, command, now):
     if state.phase == "installing" and state.armed:
-        if offline_owner() == "raye":
+        if offline_owner() == "slate":
             return 0                # the install at start-up runs, or runs again at the next start
         # it was cut and the PC started without it: what dpkg left is finished
         # below, and the updates are looked for again. Left alone, this state
         # never changed again (seen on a 1.0 PC cut twice half way).
-        log("raye-update: the install at start-up was cut short, it is finished now")
+        log("slate-update: the install at start-up was cut short, it is finished now")
         state.armed, state.installAttempts = None, 0
         state.phase, state.installPercent = ("ready" if state.readyId else "idle"), 0
     if state.phase == "armed" and disarm_if_empty(state):
@@ -3923,14 +3923,14 @@ def _run_auto(state, command, now):
             state = download(state)
     if command == "auto" and state.phase in ("idle", "ready") and not live_running():
         if swap_left_over(swap=not state.needsRestart):
-            log("raye-update: WineHQ's packages replaced by raye-wine-compat")
+            log("slate-update: WineHQ's packages replaced by slate-wine-compat")
     if command == "auto" and state.phase == "ready" and state.readyId and not state.armed:
-        split = split_raye_sources(state.pending)
+        split = split_slate_sources(state.pending)
         if split:
             # a PC an earlier install in use left half way (0.5 to 1.0 Beta):
             # the rest must not wait for a restart someone asks for, the
             # sign-in screen may be gone. Any next start finishes it.
-            log("raye-update: " + ", ".join(sorted(split))
+            log("slate-update: " + ", ".join(sorted(split))
                 + " installed in part, the rest installs at the next start")
             save_run(state)
             with locked():
@@ -4002,7 +4002,7 @@ def startup_install_done(now=None):
 def installed_since_boot(log=None, since=None, installed=None):
     """Names of the packages that take effect at a restart and that dpkg
     upgraded since `since` (dpkg's log: a first install replaces nothing in
-    use and is not counted). With one of them, the rest of the same Raye
+    use and is not counted). With one of them, the rest of the same Slate
     source counts too."""
     since = restart_since() if since is None else since
     installed = dpkg_installed() if installed is None else installed
@@ -4023,14 +4023,14 @@ def installed_since_boot(log=None, since=None, installed=None):
         return []
     upgraded &= set(installed)
     names = {n for n in upgraded if _needs_restart(n, installed[n][1])}
-    sources = {installed[n][1] for n in names if installed[n][1].startswith("raye")}
+    sources = {installed[n][1] for n in names if installed[n][1].startswith("slate")}
     names |= {n for n in upgraded if installed[n][1] in sources}
     return sorted(names)
 
 
 def ask_for_restart(names, flag=None, pkgs=None):
     """Ask for a restart the way Ubuntu does (/run/reboot-required and the
-    names in .pkgs), which Raye Settings and the notice read. True when
+    names in .pkgs), which Slate Settings and the notice read. True when
     something waits for it."""
     if not names:
         return False
@@ -4057,18 +4057,18 @@ def restart_check():
     before each look: never fails, never in the way of an install. Quiet
     during the start-up install (the PC restarts or the session starts on
     what it installs) and in a chroot."""
-    if os.environ.get("RAYE_STARTUP_INSTALL"):
+    if os.environ.get("SLATE_STARTUP_INSTALL"):
         return 0
     try:
         if in_chroot():
             return 0
         names = installed_since_boot()
         if ask_for_restart(names):
-            log("raye-update: installed while the PC runs, a restart starts them: "
+            log("slate-update: installed while the PC runs, a restart starts them: "
                 + ", ".join(names[:12]))
     except Exception as e:          # noqa: BLE001 - an install must never fail on this
         try:
-            log(f"raye-update: could not tell whether a restart is due: {e}")
+            log(f"slate-update: could not tell whether a restart is due: {e}")
         except Exception:           # noqa: BLE001
             pass
     return 0
@@ -4081,10 +4081,10 @@ def _when(t):
 
 
 def diagnostic(state, now=None):
-    """A short report of what Raye Update sees, to copy into a bug report.
+    """A short report of what Slate Update sees, to copy into a bug report.
     Nothing in it names the PC or the person."""
     now = time.time() if now is None else now
-    lines = ["Raye Update diagnostic", f"Written: {_when(now)}", "Versions:"]
+    lines = ["Slate Update diagnostic", f"Written: {_when(now)}", "Versions:"]
     out = run(["dpkg-query", "-W", "-f=${Package} ${Version}\n", *DIAG_PACKAGES], timeout=60)[1]
     lines += ["  " + line for line in (out or "").splitlines() if line.strip()]
     lines.append(f"Channel: {current_channel()}")
@@ -4120,7 +4120,7 @@ def diagnostic(state, now=None):
         due = []
     lines.append("Restart due for: " + (", ".join(due[:20]) or "nothing"))
     lines.append("Recent log:")
-    log_out = run(["journalctl", "-u", "raye-update*", "-n", "25", "--no-pager", "-o", "cat"],
+    log_out = run(["journalctl", "-u", "slate-update*", "-n", "25", "--no-pager", "-o", "cat"],
                   timeout=60)[1]
     lines += ["  " + line[:300] for line in (log_out or "").splitlines()[-25:]]
     return "\n".join(lines) + "\n"
@@ -4137,14 +4137,14 @@ def write_diagnostic(state, now=None):
         os.chmod(tmp, 0o644)
         os.replace(tmp, DIAGNOSTIC)
     except Exception as e:          # noqa: BLE001 - never in the way of a run
-        log(f"raye-update: the diagnostic could not be written: {e}")
+        log(f"slate-update: the diagnostic could not be written: {e}")
 
 
 def archive_check(args):
-    """`raye-update archive-check`: say whether the Raye archive's address and
+    """`slate-update archive-check`: say whether the Slate archive's address and
     key hang together. 0 when they do, 1 when they do not.
 
-    RAYE_RELEASE makes it strict: a provisional address and an unpinned key
+    SLATE_RELEASE makes it strict: a provisional address and an unpinned key
     are then failures, so an image cannot ship with either.
     """
     source = mirrors = None
@@ -4156,10 +4156,10 @@ def archive_check(args):
         elif flag == "--mirrors" and rest:
             mirrors = rest.pop(0)
         else:
-            print("raye-update: archive-check [--source FILE] [--mirrors FILE]",
+            print("slate-update: archive-check [--source FILE] [--mirrors FILE]",
                   file=sys.stderr)
             return 2
-    release = bool(os.environ.get("RAYE_RELEASE"))
+    release = bool(os.environ.get("SLATE_RELEASE"))
     cfg = archive_config(source, mirrors)
     problems, notes = _archive_findings(cfg, release=release)
     print(json.dumps({**cfg, "release": release, "pinned": list(ARCHIVE_FINGERPRINTS),
@@ -4186,7 +4186,7 @@ def main(argv):
         sys.stdout.write(diagnostic(load()))
         return 0
     if os.geteuid() != 0:
-        print("raye-update: needs root", file=sys.stderr)
+        print("slate-update: needs root", file=sys.stderr)
         return 1
     if command == "restart-check":
         return restart_check()             # from apt after each dpkg run: no lock, never fails
@@ -4198,11 +4198,11 @@ def main(argv):
                 save(held)
         hold_store_apps(held)
     except Exception as e:      # noqa: BLE001 - never in the way of an update
-        log(f"raye-update: the Store's apps could not be held back: {e}")
+        log(f"slate-update: the Store's apps could not be held back: {e}")
     if command == "shutdown-screen":
         return shutdown_screen()           # no lock: an "auto" run may hold it
     if command == "auto" and not wait_out_game():
-        log("raye-update: a game is still running, the lists are read at the next look")
+        log("slate-update: a game is still running, the lists are read at the next look")
         return 0
     if command in ("check", "auto"):
         return run_auto(load(), command, time.time())   # saves through save_run
@@ -4213,10 +4213,10 @@ def main(argv):
     if command == "arm-if-split":
         return arm_if_split(time.time())
     if command == "catch-up":
-        # what raye-update-catch-up.service runs as the PC stops, before
+        # what slate-update-catch-up.service runs as the PC stops, before
         # the network goes: only then, never when an upgrade restarts it
         if args not in ([], ["--stopping"]):
-            print("raye-update: catch-up [--stopping]", file=sys.stderr)
+            print("slate-update: catch-up [--stopping]", file=sys.stderr)
             return 2
         if args and not system_stopping():
             return 0
@@ -4232,7 +4232,7 @@ def main(argv):
                 f.write(f"{time.time():.0f}\n")
         except OSError:
             pass
-        run(["systemctl", "start", "--no-block", "raye-update.service"], timeout=60)
+        run(["systemctl", "start", "--no-block", "slate-update.service"], timeout=60)
         return 0
     if command == "kernel-switch":
         kernel_switch()
@@ -4252,7 +4252,7 @@ def main(argv):
     return rc
 
 
-# "Restart now" and the restart Raye Update decides on queue the restart
+# "Restart now" and the restart Slate Update decides on queue the restart
 # here; main() first brings the waiting set to the newest, then restarts.
 _RESTART_QUEUED = []
 # a look right before a restart someone waits for: the lists in a minute,
@@ -4279,7 +4279,7 @@ def catch_up_before_restart(now, asked=False):
     before the PC restarts (refresh_armed, with a short time limit). A
     check this recent is not read again."""
     state = load()
-    if not state.armed or state.phase != "armed" or offline_owner() != "raye":
+    if not state.armed or state.phase != "armed" or offline_owner() != "slate":
         return 0
     if now - (state.lastCheck or 0) < CATCH_UP_FRESH:
         return 0
@@ -4287,14 +4287,14 @@ def catch_up_before_restart(now, asked=False):
         refresh_armed(state, now, lists_timeout=RESTART_LISTS_TIMEOUT,
                       download_timeout=RESTART_DOWNLOAD_TIMEOUT, asked=asked)
     except Exception as e:      # never in the way of the restart
-        log(f"raye-update: the waiting set could not be looked at again: {e}")
+        log(f"slate-update: the waiting set could not be looked at again: {e}")
     return 0
 
 
 def arm_if_split(now, link=None, target=None):
-    """`arm-if-split`, from raye-update's postinst: a PC an older Raye Update
-    left with a Raye source installed in part (0.5 to 1.0 Beta: raye-desktop
-    1.0 and raye-system 0.5, no sign-in screen) finishes at its next start,
+    """`arm-if-split`, from slate-update's postinst: a PC an older Slate Update
+    left with a Slate source installed in part (0.5 to 1.0 Beta: slate-desktop
+    1.0 and slate-system 0.5, no sign-in screen) finishes at its next start,
     whatever start that is. Never waits: the install at start-up holds the
     state while it runs, and its dpkg runs this very script."""
     if offline_owner(link, target) is not None:
@@ -4305,9 +4305,9 @@ def arm_if_split(now, link=None, target=None):
         state = load()
         if not state.readyId or state.armed:
             return 0
-        split = split_raye_sources(state.pending)
+        split = split_slate_sources(state.pending)
         if split and arm(state, "restart", 0, now, link, target) == 0:
-            log("raye-update: " + ", ".join(sorted(split))
+            log("slate-update: " + ", ".join(sorted(split))
                 + " installed in part, the rest installs at the next start")
             save(state)
         elif arm_broken(state, now, link, target):
@@ -4316,9 +4316,9 @@ def arm_if_split(now, link=None, target=None):
 
 
 def run_live(args, now):
-    """`install-live [auto|now]`, what raye-update-live@.service runs."""
+    """`install-live [auto|now]`, what slate-update-live@.service runs."""
     if args not in ([], ["auto"], ["now"]):
-        print("raye-update: install-live [auto|now]", file=sys.stderr)
+        print("slate-update: install-live [auto|now]", file=sys.stderr)
         return 2
     with live_lock() as held:
         if held is None:
@@ -4333,7 +4333,7 @@ def run_live(args, now):
 
 
 def live_ended():
-    """After raye-update-live@ stops: one that died without writing its end
+    """After slate-update-live@ stops: one that died without writing its end
     would show "Installing updates" until the next check, hours later. And
     the restart someone asked for while it ran (arm --now) happens now."""
     restart = False
@@ -4356,13 +4356,13 @@ def live_ended():
                     # for happens, with nothing armed for it
                     state.readyId = ""
                     disarm(state)
-                    log("raye-update: nothing is left for the next start, the restart install is cancelled")
+                    log("slate-update: nothing is left for the next start, the restart install is cancelled")
                 save(state)
                 # the PC already stops (that is what stopped the install):
                 # the restart is under way
                 restart = not system_stopping()
     if restart:
-        log("raye-update: the updates in use are installed, restarting as asked")
+        log("slate-update: the updates in use are installed, restarting as asked")
         catch_up_before_restart(time.time(), asked=True)
         power("restart")
     return 0
@@ -4375,7 +4375,7 @@ def run_command(command, args, state, now):
         except ValueError:
             weeks = 0
         if not pause(state, weeks, now):
-            print(f"raye-update: pause takes 1 to {MAX_PAUSE_WEEKS} weeks", file=sys.stderr)
+            print(f"slate-update: pause takes 1 to {MAX_PAUSE_WEEKS} weeks", file=sys.stderr)
             return 2
         save(state)
         return 0
@@ -4387,22 +4387,22 @@ def run_command(command, args, state, now):
         try:
             then, at, right_now = parse_arm(args, now)
         except ValueError:
-            print("raye-update: arm --then restart|shutdown [--at TIME] [--now]", file=sys.stderr)
+            print("slate-update: arm --then restart|shutdown [--at TIME] [--now]", file=sys.stderr)
             return 2
         was_in_use = state.phase == "installing" and not state.armed
         rc = arm(state, then, at, now)
         if rc == 3:
-            print("raye-update: no updates are downloaded", file=sys.stderr)
+            print("slate-update: no updates are downloaded", file=sys.stderr)
             return 3
         if rc == 4:
-            print("raye-update: another install is already set up for the next start",
+            print("slate-update: another install is already set up for the next start",
                   file=sys.stderr)
             return 4
         if right_now and was_in_use and live_running():
             # apt holds a block inhibitor while dpkg works: a restart now is
             # refused. The end of the install in use (live-ended) restarts.
             state.armed["afterInstall"] = True
-            log("raye-update: the PC restarts when the updates in use are installed")
+            log("slate-update: the PC restarts when the updates in use are installed")
             save(state)
             return 0
         save(state)
@@ -4419,7 +4419,7 @@ def run_command(command, args, state, now):
         except (IndexError, ValueError):
             start = end = -1
         if len(args) != 2 or not valid_active_hours(start, end):
-            print(f"raye-update: active-hours START END, hours 0-23, {MAX_ACTIVE_SPAN} hours at most",
+            print(f"slate-update: active-hours START END, hours 0-23, {MAX_ACTIVE_SPAN} hours at most",
                   file=sys.stderr)
             return 2
         state.activeHours = {"start": start, "end": end}
@@ -4427,7 +4427,7 @@ def run_command(command, args, state, now):
         return 0
     if command == "auto-restart":
         if args not in (["on"], ["off"]):
-            print("raye-update: auto-restart on|off", file=sys.stderr)
+            print("slate-update: auto-restart on|off", file=sys.stderr)
             return 2
         state.autoRestart = args == ["on"]
         save(state)
@@ -4447,7 +4447,7 @@ def run_command(command, args, state, now):
         return 0
     if command == "install-offline":
         # apt's hook asks nothing while this runs (restart_check)
-        os.environ["RAYE_STARTUP_INSTALL"] = "1"
+        os.environ["SLATE_STARTUP_INSTALL"] = "1"
         then = install_offline(state)
         if then == "continue":
             startup_install_done()
@@ -4460,7 +4460,7 @@ def run_command(command, args, state, now):
         elif then:
             power(then)
         return 0
-    print(f"raye-update: unknown command {command}", file=sys.stderr)
+    print(f"slate-update: unknown command {command}", file=sys.stderr)
     return 2
 
 

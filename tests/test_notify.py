@@ -1,12 +1,12 @@
-"""The user side: raye-update-notify and its unit."""
+"""The user side: slate-update-notify and its unit."""
 import json
 import os
 import subprocess
 from pathlib import Path
 
 TOP = Path(__file__).resolve().parent.parent
-SCRIPT = TOP / "src/raye-update-notify"
-UNIT = TOP / "data/raye-update-notify.service"
+SCRIPT = TOP / "src/slate-update-notify"
+UNIT = TOP / "data/slate-update-notify.service"
 
 
 def fake_tool(bin_dir, name, body):
@@ -22,7 +22,7 @@ def run_notify(tmp_path, state, answer="later", arm_rc=0, plasma_rc=0, lang="C.U
     log = tmp_path / "notify.log"
     calls = tmp_path / "calls.log"
     fake_tool(bin_dir, "notify-send", f'printf "%s\\n" "$@" > {log}\necho {answer}')
-    fake_tool(bin_dir, "raye-update", f'echo "raye-update $*" >> {calls}\nexit {arm_rc}')
+    fake_tool(bin_dir, "slate-update", f'echo "slate-update $*" >> {calls}\nexit {arm_rc}')
     fake_tool(bin_dir, "busctl", f'echo "busctl $*" >> {calls}\n'
                                  f'case "$*" in *org.kde.Shutdown*) exit {plasma_rc};; esac')
     fake_tool(bin_dir, "pkgcli", f'echo "pkgcli $*" >> {calls}')
@@ -30,7 +30,7 @@ def run_notify(tmp_path, state, answer="later", arm_rc=0, plasma_rc=0, lang="C.U
     # LANGUAGE as Settings writes it; empty: the machine's own does not leak in
     env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", LANG=lang, LANGUAGE=language,
                HOME=str(tmp_path), XDG_STATE_HOME=str(tmp_path / "st"),
-               RAYE_UPDATE_STATE=str(tmp_path / "state.json"))
+               SLATE_UPDATE_STATE=str(tmp_path / "state.json"))
     subprocess.run(["sh", str(SCRIPT)], env=env, check=True, timeout=30)
     run_notify.calls = calls.read_text().splitlines() if calls.exists() else []
     return log.read_text() if log.exists() else None
@@ -42,7 +42,7 @@ READY = {"state": "ready", "ready_id": "r1", "updates": 2}
 def test_restart_now_arms_then_asks_plasma(tmp_path):
     run_notify(tmp_path, READY, answer="restart")
     assert run_notify.calls == [
-        "raye-update arm --then restart",
+        "slate-update arm --then restart",
         "busctl --user call org.kde.Shutdown /Shutdown org.kde.Shutdown logoutAndReboot"]
 
 
@@ -54,7 +54,7 @@ def test_restart_now_falls_back_to_logind(tmp_path):
 
 def test_restart_now_never_restarts_when_arming_failed(tmp_path):
     run_notify(tmp_path, READY, answer="restart", arm_rc=126)
-    assert run_notify.calls == ["raye-update arm --then restart"]
+    assert run_notify.calls == ["slate-update arm --then restart"]
 
 
 def test_later_does_nothing(tmp_path):
@@ -157,10 +157,10 @@ def test_the_same_restart_set_is_told_once(tmp_path):
 
 
 def test_a_newer_set_with_the_same_names_is_told_again(tmp_path):
-    assert run_notify(tmp_path, v2([("raye-theme", True)], to="0.3~beta1")) is not None
+    assert run_notify(tmp_path, v2([("slate-theme", True)], to="0.3~beta1")) is not None
     (tmp_path / "bin").rename(tmp_path / "bin1")
     (tmp_path / "notify.log").unlink()
-    assert run_notify(tmp_path, v2([("raye-theme", True)], to="0.3~beta2")) is not None
+    assert run_notify(tmp_path, v2([("slate-theme", True)], to="0.3~beta2")) is not None
 
 
 def test_new_firmware_for_the_same_device_is_told_again(tmp_path):
@@ -171,7 +171,7 @@ def test_new_firmware_for_the_same_device_is_told_again(tmp_path):
 
 
 def test_waiting_updates_notify_once_with_open_settings(tmp_path):
-    state = v2([("raye-theme", True), ("firefox", False)], phase="waiting", needs=False)
+    state = v2([("slate-theme", True), ("firefox", False)], phase="waiting", needs=False)
     state["waitReason"] = "battery"
     out = run_notify(tmp_path, state, answer="")
     assert out is not None
@@ -205,14 +205,14 @@ def test_installed_updates_notify_once(tmp_path):
             "count": 2,
             "firmware": 0,
             "ok": True,
-            "packages": ["raye-theme", "raye-community"],
+            "packages": ["slate-theme", "slate-community"],
         },
     }
     out = run_notify(tmp_path, state, answer="")
     assert out is not None
     assert "System updated" in out
     assert "2 updates were installed." in out
-    assert "Installed: raye-theme, raye-community" in out
+    assert "Installed: slate-theme, slate-community" in out
     # Same install timestamp is not announced twice
     (tmp_path / "bin").rename(tmp_path / "bin1")
     (tmp_path / "notify.log").unlink()

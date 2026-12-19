@@ -42,8 +42,8 @@ def test_check_now_marks_the_check_as_asked_before_starting_the_unit(asked, monk
     monkeypatch.setattr(ru, "run", lambda cmd, timeout=0: seen.append(
         (cmd, os.path.exists(ru.CHECK_ASKED))) or (0, "", ""))
     monkeypatch.setattr(os, "geteuid", lambda: 0)
-    assert ru.main(["raye-update", "check-now"]) == 0
-    assert seen == [(["systemctl", "start", "--no-block", "raye-update.service"], True)]
+    assert ru.main(["slate-update", "check-now"]) == 0
+    assert seen == [(["systemctl", "start", "--no-block", "slate-update.service"], True)]
 
 
 def test_an_asked_check_waits_for_the_apt_lock(asked, monkeypatch):
@@ -96,19 +96,19 @@ def test_an_old_mark_is_not_taken_for_a_new_press(asked, monkeypatch):
 
 
 def test_the_package_ships_the_state_folder():
-    # a fresh 1.0 Beta had no /var/lib/raye-update until the first check:
+    # a fresh 1.0 Beta had no /var/lib/slate-update until the first check:
     # Settings could not watch a folder that did not exist, so the page
     # stayed on "Check for updates" while the check ran
     here = os.path.dirname(__file__)
-    dirs = open(os.path.join(here, "..", "debian", "raye-update.dirs")).read().split()
-    assert "var/lib/raye-update" in dirs
-    assert os.path.dirname(ru.STATE) == "/var/lib/raye-update"
+    dirs = open(os.path.join(here, "..", "debian", "slate-update.dirs")).read().split()
+    assert "var/lib/slate-update" in dirs
+    assert os.path.dirname(ru.STATE) == "/var/lib/slate-update"
 
 
-def test_raye_update_leaves_apps_to_the_store():
+def test_slate_update_leaves_apps_to_the_store():
     # system updates only (apt, firmware): Flatpak apps and the components
-    # they share update in the Raye Store, automatically or with its Get
+    # they share update in the Slate Store, automatically or with its Get
     # updates button. Two updaters for one app would fight over its files.
     here = os.path.dirname(__file__)
-    code = open(os.path.join(here, "..", "src", "raye_update.py")).read()
+    code = open(os.path.join(here, "..", "src", "slate_update.py")).read()
     assert '"flatpak"' not in code and "'flatpak'" not in code

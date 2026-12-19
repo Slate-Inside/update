@@ -1,6 +1,6 @@
 [Unit]
 Description=Say that updates install at the next start
-Documentation=https://github.com/Raye-Linux/update
+Documentation=https://github.com/Slate-Inside/update
 # pulled in on the way down; "Restarting" alone looked like nothing was
 # happening until the update screen came up after the restart
 DefaultDependencies=no
@@ -8,13 +8,13 @@ DefaultDependencies=no
 # the last look at the lists runs as the PC stops: start once both are down,
 # so an update still armed in the state is set again for good (the code
 # decides, hence no condition on the link)
-After=plymouth-reboot.service plymouth-poweroff.service plymouth-halt.service packagekit.service raye-update-catch-up.service
+After=plymouth-reboot.service plymouth-poweroff.service plymouth-halt.service packagekit.service slate-update-catch-up.service
 # else the restart can go ahead before the words reach the screen
 Before=systemd-reboot.service systemd-poweroff.service systemd-halt.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/libexec/raye-update shutdown-screen
+ExecStart=/usr/libexec/slate-update shutdown-screen
 
 [Install]
 WantedBy=reboot.target poweroff.target halt.target

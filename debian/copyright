@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: raye-update
-Source: https://github.com/Raye-Linux/update
+Upstream-Name: slate-update
+Source: https://github.com/Slate-Inside/update
 
 Files: *
 Copyright: 2026 techoraye

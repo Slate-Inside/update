@@ -59,19 +59,19 @@ def test_is_gaming_follows_the_game_mode_flag(tmp_path, monkeypatch):
 
 
 def test_is_gaming_sees_game_mode_in_a_session(tmp_path, monkeypatch):
-    # Raye Update runs as root: gamemoded -s there asks a bus that has no
+    # Slate Update runs as root: gamemoded -s there asks a bus that has no
     # game, so Game mode's "on now" file in each sign-in is what tells
     monkeypatch.setattr(ru.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(OSError()))
     flag = str(tmp_path / "game-active")
-    sessions = str(tmp_path / "user" / "*" / "raye-game-mode" / "active")
+    sessions = str(tmp_path / "user" / "*" / "slate-game-mode" / "active")
     assert not ru.is_gaming(flag, sessions)
-    on = tmp_path / "user" / "1000" / "raye-game-mode"
+    on = tmp_path / "user" / "1000" / "slate-game-mode"
     on.mkdir(parents=True)
     (on / "watch").write_text("")
     assert not ru.is_gaming(flag, sessions)
     (on / "active").write_text("")
     assert ru.is_gaming(flag, sessions)
-    assert ru.GAME_SESSIONS == "/run/user/*/raye-game-mode/active"
+    assert ru.GAME_SESSIONS == "/run/user/*/slate-game-mode/active"
 
 
 def _supply(root, name, kind, **files):
@@ -140,7 +140,7 @@ def test_auto_does_nothing_while_paused(paths, monkeypatch):
     monkeypatch.setattr(ru.os, "geteuid", lambda: 0)
     called = []
     monkeypatch.setattr(ru, "check", lambda s, now=None, **kw: called.append("check") or s)
-    assert ru.main(["raye-update", "auto"]) == 0
+    assert ru.main(["slate-update", "auto"]) == 0
     assert called == []
     assert ru.load().phase == "paused"
 
@@ -155,7 +155,7 @@ def test_auto_runs_again_once_the_pause_is_over(paths, monkeypatch):
         s.phase = "idle"
         return s
     monkeypatch.setattr(ru, "check", fake_check)
-    assert ru.main(["raye-update", "auto"]) == 0
+    assert ru.main(["slate-update", "auto"]) == 0
     assert called == ["check"]
     assert ru.load().pausedUntil == 0
 
@@ -164,7 +164,7 @@ def test_auto_brings_an_armed_set_to_the_newest_and_keeps_it_armed(paths, monkey
     """The owner's rule (2026-11-20): a set waiting for the next start is
     replaced by the newest version; it stays armed (test_always_latest.py)."""
     # an armed set has something in it (an empty one is disarmed: test_armed_empty.py)
-    shell = {"name": "raye-shell", "from": "1.0.17", "to": "1.0.18", "origin": "Raye:2.0/resolute-dev",
+    shell = {"name": "slate-shell", "from": "1.0.17", "to": "1.0.18", "origin": "Slate:2.0/resolute-dev",
              "kind": "system", "restart": True}
     ru.save(ru.State(phase="armed", readyId="x", armed={"then": "restart", "at": 0}, pending=[shell], count=1))
     monkeypatch.setattr(ru.os, "geteuid", lambda: 0)
@@ -175,7 +175,7 @@ def test_auto_brings_an_armed_set_to_the_newest_and_keeps_it_armed(paths, monkey
         s.phase = "idle"
         return s
     monkeypatch.setattr(ru, "check", fake_check)
-    assert ru.main(["raye-update", "auto"]) == 0
+    assert ru.main(["slate-update", "auto"]) == 0
     assert len(called) == 1 and called[0].get("firmware") is False
     assert ru.load().phase == "armed" and ru.load().armed == {"then": "restart", "at": 0}
 
@@ -188,7 +188,7 @@ def test_auto_leaves_the_start_up_install_alone_while_it_runs(paths, monkeypatch
     os.symlink(paths["target"], paths["link"])
     monkeypatch.setattr(ru.os, "geteuid", lambda: 0)
     monkeypatch.setattr(ru, "check", lambda *a, **k: (_ for _ in ()).throw(AssertionError()))
-    assert ru.main(["raye-update", "auto"]) == 0
+    assert ru.main(["slate-update", "auto"]) == 0
     assert ru.load().phase == "installing"
 
 
@@ -208,7 +208,7 @@ def test_a_long_run_never_undoes_what_a_person_set_meanwhile(paths, monkeypatch)
         return s
     monkeypatch.setattr(ru, "check", slow_check)
     monkeypatch.setattr(ru, "bytes_to_download", lambda: 0)
-    assert ru.main(["raye-update", "auto"]) == 0
+    assert ru.main(["slate-update", "auto"]) == 0
     st = ru.load()
     assert st.armed == {"then": "restart", "at": 0} and st.phase == "armed"
     assert st.activeHours == {"start": 9, "end": 18}
@@ -225,7 +225,7 @@ def test_a_pause_set_during_a_run_wins(paths, monkeypatch):
         s.phase = "idle"
         return s
     monkeypatch.setattr(ru, "check", check_then_pause)
-    ru.main(["raye-update", "auto"])
+    ru.main(["slate-update", "auto"])
     assert ru.load().phase == "paused"
 
 
@@ -265,17 +265,17 @@ def test_auto_does_not_read_the_lists_while_a_game_goes_on(monkeypatch, tmp_path
     monkeypatch.setattr(ru.os, "geteuid", lambda: 0)
     monkeypatch.setattr(ru, "wait_out_game", lambda: False)
     monkeypatch.setattr(ru, "run_auto", lambda *a: pytest.fail("the lists were read in a game"))
-    assert ru.main(["raye-update", "auto"]) == 0
+    assert ru.main(["slate-update", "auto"]) == 0
     # a person's check is not held back
     called = []
     monkeypatch.setattr(ru, "run_auto", lambda state, command, now: called.append(command) or 0)
     monkeypatch.setattr(ru, "load", lambda: None)
-    assert ru.main(["raye-update", "check"]) == 0
+    assert ru.main(["slate-update", "check"]) == 0
     assert called == ["check"]
 
 
 def test_the_service_has_time_for_a_game_and_then_a_download():
-    unit = (pathlib.Path(__file__).resolve().parents[1] / "data" / "raye-update.service").read_text()
+    unit = (pathlib.Path(__file__).resolve().parents[1] / "data" / "slate-update.service").read_text()
     limit = next(l.split("=", 1)[1] for l in unit.splitlines() if l.startswith("TimeoutStartSec="))
     if limit == "infinity":
         return

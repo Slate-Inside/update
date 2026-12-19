@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Apps belong to the Store (owner, 2026-12-17: "chatgpt App 26.1212 ->
-26.1215" was installed by Raye Update). Raye Update lists and installs system
+26.1215" was installed by Slate Update). Slate Update lists and installs system
 packages only: an app (a package from a maker's own repository, or a .deb the
 Store installed from extras.json) is left out of its list, held back in its
-apt runs, and handed to the Store in state.json (storeApps). Firefox, Raye's
+apt runs, and handed to the Store in state.json (storeApps). Firefox, Slate's
 browser from Mozilla's repository, stays a system update."""
 import json
 import os
@@ -12,7 +12,7 @@ import pytest
 
 from conftest import ru
 
-SHELL = {"name": "raye-shell", "from": "1.0.17", "to": "1.0.18", "origin": "Raye:2.0/resolute-dev",
+SHELL = {"name": "slate-shell", "from": "1.0.17", "to": "1.0.18", "origin": "Slate:2.0/resolute-dev",
          "kind": "system", "restart": True}
 CHATGPT = {"name": "chatgpt", "from": "26.1212.42035", "to": "26.1215.22330",
            "origin": "OpenAI:stable", "kind": "app"}
@@ -69,7 +69,7 @@ def test_the_check_lists_system_packages_only_and_hands_apps_to_the_store(paths,
     monkeypatch.setattr(ru, "list_firmware", lambda: [])
     monkeypatch.setattr(ru, "bytes_to_download", lambda: 0)
     st = ru.check(ru.State(), now=1000)
-    assert [p["name"] for p in st.pending] == ["raye-shell", "firefox"]
+    assert [p["name"] for p in st.pending] == ["slate-shell", "firefox"]
     assert st.count == 2
     assert st.storeApps == [
         {"name": "chatgpt", "from": "26.1212.42035", "to": "26.1215.22330", "origin": "OpenAI:stable"},
@@ -79,7 +79,7 @@ def test_the_check_lists_system_packages_only_and_hands_apps_to_the_store(paths,
     assert json.loads(open(paths["state"]).read())["storeApps"][0]["name"] == "chatgpt"
 
 
-def test_raye_updates_apt_runs_hold_the_store_apps(paths, extras, monkeypatch, tmp_path):
+def test_slate_updates_apt_runs_hold_the_store_apps(paths, extras, monkeypatch, tmp_path):
     monkeypatch.setattr(ru, "dpkg_installed", lambda path=None: {
         "chatgpt": ("26.1212.42035", "chatgpt", "26.1212.42035"),
         "teamviewer": ("15.60.3", "teamviewer", "15.60.3")})
@@ -120,7 +120,7 @@ def test_an_app_already_queued_is_dropped_cleanly(paths, extras, monkeypatch):
     """A set from 1.0.12 with chatgpt in it: no "Installing 0 of 1"."""
     st = ru.State(phase="ready", pending=[dict(SHELL), dict(CHATGPT)], count=2, readyId="old")
     assert ru.drop_store_apps(st) is True
-    assert [p["name"] for p in st.pending] == ["raye-shell"] and st.count == 1
+    assert [p["name"] for p in st.pending] == ["slate-shell"] and st.count == 1
     assert st.readyId == ru.ready_key(st.pending, st.firmware)
     assert st.storeApps[0]["name"] == "chatgpt"
 

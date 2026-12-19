@@ -188,30 +188,30 @@ def test_a_partial_set_keeps_its_restart_marks_from_the_cache(capt):
 # --- what needs a restart, package by package (point 74) ----------------------------
 
 @pytest.mark.parametrize("name,offline", [
-    ("grub-theme-raye", False), ("grub-theme-starfield", False),
+    ("grub-theme-slate", False), ("grub-theme-starfield", False),
     ("grub-common", True), ("grub-pc", True), ("grub-efi-amd64-bin", True), ("grub2-common", True),
-    ("qml6-module-org-raye-account", False), ("qml6-module-org-raye-setup", False),
+    ("qml6-module-org-slate-account", False), ("qml6-module-org-slate-setup", False),
     ("qml6-module-qtquick", True), ("qml6-module-org-kde-kirigami", True),
-    ("raye-polkit-agent", False), ("raye-account", False),
-    ("raye-theme", True), ("raye-shell", True), ("raye-style", True),
+    ("slate-polkit-agent", False), ("slate-account", False),
+    ("slate-theme", True), ("slate-shell", True), ("slate-style", True),
 ])
 def test_what_needs_a_restart_after_the_review(name, offline):
     assert bool(ru.OFFLINE_PACKAGES.match(name)) == offline
 
 
 def test_settings_opens_again_when_its_account_module_changed():
-    assert ru.RELAUNCH["qml6-module-org-raye-account"] == ("raye-settings", "systemsettings")
+    assert ru.RELAUNCH["qml6-module-org-slate-account"] == ("slate-settings", "systemsettings")
 
 
 def test_the_admin_prompt_and_the_account_service_start_again(tmp_path):
     ran = []
     users = ["ana", "bo"]
-    done = ru.restart_user_units({"raye-polkit-agent", "firefox", "raye-account:amd64"},
+    done = ru.restart_user_units({"slate-polkit-agent", "firefox", "slate-account:amd64"},
                                  runner=lambda cmd, timeout=0: ran.append(cmd) or (0, "", ""),
                                  users=users)
     assert done == users
     assert ran[0] == ["systemctl", "--machine=ana@.host", "--user", "try-restart",
-                      "raye-accountd.service", "raye-polkit-agent.service"]
+                      "slate-accountd.service", "slate-polkit-agent.service"]
     assert len(ran) == 2
 
 
@@ -238,7 +238,7 @@ def test_the_units_start_again_after_an_install_in_use(capt, monkeypatch):
     assert seen == [{"firefox", "libgl1"}]
 
 
-# --- progress, as Raye Update shows it (point 42) -------------------------------------
+# --- progress, as Slate Update shows it (point 42) -------------------------------------
 
 def test_a_download_says_its_speed_and_time_left(paths, monkeypatch):
     t = [0.0]
@@ -364,7 +364,7 @@ def test_a_killed_install_in_use_leaves_no_step_behind(capt, monkeypatch):
     for p in st.pending:
         p["state"] = "installing"
     ru.save(st)
-    assert ru.main(["raye-update", "live-ended"]) == 0
+    assert ru.main(["slate-update", "live-ended"]) == 0
     st = ru.load()
     assert st.phase == "ready" and all("state" not in p for p in st.pending)
 
@@ -384,7 +384,7 @@ def test_a_file_missing_for_days_is_retried_quietly(capt, monkeypatch):
     monkeypatch.setattr(ru, "start_live", lambda asked=False: None)
     keys = []
     for _ in range(3):
-        assert ru.main(["raye-update", "auto"]) == 0
+        assert ru.main(["slate-update", "auto"]) == 0
         st = ru.load()
         keys.append(st.readyId)
         assert (st.phase, st.error, st.count) == ("ready", None, 2)

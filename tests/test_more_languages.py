@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Raye Update speaks Spanish, German, Brazilian Portuguese and Italian
-too: the console words of the install at start-up, the Raye kernel
+"""Slate Update speaks Spanish, German, Brazilian Portuguese and Italian
+too: the console words of the install at start-up, the Slate kernel
 step, and the notification that updates are ready."""
 import re
 import string

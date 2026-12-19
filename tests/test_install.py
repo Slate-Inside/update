@@ -26,7 +26,7 @@ def test_arm_points_system_update_at_us(paths):
     assert os.readlink(paths["link"]) == paths["target"]
     assert os.path.exists(paths["target"])
     assert st.armed == {"then": "restart", "at": 0} and st.phase == "armed"
-    assert ru.offline_owner() == "raye"
+    assert ru.offline_owner() == "slate"
 
 
 def test_arm_twice_changes_the_action(paths):
@@ -135,10 +135,10 @@ def test_install_offline_happy_path(paths, offline):
     assert then == "shutdown"
     # the mode goes as a message: change-mode makes plymouth read the script
     # again from the disk, where it is the English one
-    assert ("display-message", "--text=raye:mode:updates") in offline["plymouth"]
+    assert ("display-message", "--text=slate:mode:updates") in offline["plymouth"]
     assert not any(a[0] == "change-mode" for a in offline["plymouth"])
     assert progress(offline) == [0, 0, 12, 25, 62, 87, 100, 100]
-    assert ("display-message", "--text=raye:finishing-updates") not in offline["plymouth"]
+    assert ("display-message", "--text=slate:finishing-updates") not in offline["plymouth"]
     st = ru.load()
     assert st.lastInstall == {"time": 777.0, "count": 7, "firmware": 0, "ok": True}
     assert (st.phase, st.count, st.pending, st.readyId, st.needsRestart, st.armed) == \
@@ -158,7 +158,7 @@ def test_install_offline_with_firmware_counts_apt_then_says_firmware(paths, offl
     assert then == "restart"
     # apt has the whole bar, like a set without firmware
     assert progress(offline) == [0, 0, 12, 25, 62, 87, 100, 100]
-    mode = calls.index(("display-message", "--text=raye:mode:firmware-upgrade"))
+    mode = calls.index(("display-message", "--text=slate:mode:firmware-upgrade"))
     # fwupd gives no progress while it writes: no number may stand still
     # on the screen for the minute that takes
     assert calls[mode + 1] == ("firmware",)
@@ -178,8 +178,8 @@ def test_install_firmware_names_the_step_when_there_are_several(monkeypatch, tmp
         two.append(fw)
     assert ru.install_firmware(two, cache=str(tmp_path))
     steps = [a for a in shown if isinstance(a, tuple)]
-    assert steps == [("display-message", "--text=raye:firmware-step:1:2"),
-                     ("display-message", "--text=raye:firmware-step:2:2")]
+    assert steps == [("display-message", "--text=slate:firmware-step:1:2"),
+                     ("display-message", "--text=slate:firmware-step:2:2")]
     # each step is said before its write starts
     assert shown.index(steps[1]) < len(shown) - 1 - shown[::-1].index("fwupdmgr")
     shown.clear()
@@ -203,7 +203,7 @@ def test_install_offline_suspends_the_tpm_for_a_new_shim_or_grub(paths, offline)
         st = ready_state(pending=pending, count=len(pending))
         ru.arm(st, "restart")
         ru.install_offline(st, now=1.0)
-        assert offline["run"] == [["/usr/libexec/raye-tpm", "suspend"]], name
+        assert offline["run"] == [["/usr/libexec/slate-tpm", "suspend"]], name
 
 
 def test_install_offline_suspends_the_tpm_for_a_new_dbx_package(paths, offline):
@@ -213,7 +213,7 @@ def test_install_offline_suspends_the_tpm_for_a_new_dbx_package(paths, offline):
     st = ready_state(pending=pending, count=len(pending))
     ru.arm(st, "restart")
     ru.install_offline(st, now=1.0)
-    assert ["/usr/libexec/raye-tpm", "suspend"] in offline["run"]
+    assert ["/usr/libexec/slate-tpm", "suspend"] in offline["run"]
 
 
 def test_the_tpm_is_suspended_for_a_shim_the_lists_brought_since(paths, offline):
@@ -225,7 +225,7 @@ def test_the_tpm_is_suspended_for_a_shim_the_lists_brought_since(paths, offline)
     offline["plan"] = [{"name": "shim-signed", "from": "1", "to": "2", "origin": "",
                         "kind": "system"}]
     ru.install_offline(st, now=1.0)
-    assert offline["run"] == [["/usr/libexec/raye-tpm", "suspend"]]
+    assert offline["run"] == [["/usr/libexec/slate-tpm", "suspend"]]
 
 
 def test_tpm_suspend_ignores_the_arch_suffix(paths, offline):
@@ -235,7 +235,7 @@ def test_tpm_suspend_ignores_the_arch_suffix(paths, offline):
         st = ready_state(pending=pending, count=len(pending))
         ru.arm(st, "restart")
         ru.install_offline(st, now=1.0)
-        assert offline["run"] == [["/usr/libexec/raye-tpm", "suspend"]], name
+        assert offline["run"] == [["/usr/libexec/slate-tpm", "suspend"]], name
 
 
 def test_install_offline_leaves_the_tpm_alone_for_other_packages(paths, offline):
@@ -288,7 +288,7 @@ def test_install_offline_failure_with_dpkg_half_configured_tries_again(paths, of
     offline["apt_ok"] = True
     offline["plymouth"].clear()
     assert ru.install_offline(st, now=3.0) == "shutdown"
-    assert ("display-message", "--text=raye:finishing-updates") in offline["plymouth"]
+    assert ("display-message", "--text=slate:finishing-updates") in offline["plymouth"]
     assert st.lastInstall["ok"] and not os.path.lexists(paths["link"])
 
 
@@ -297,7 +297,7 @@ def test_install_offline_power_cut_is_finished_at_the_next_start(paths, offline)
     ru.arm(st, "restart")
     st.phase, st.installAttempts = "installing", 1      # what the cut left behind
     ru.install_offline(st, now=4.0)
-    assert ("display-message", "--text=raye:finishing-updates") in offline["plymouth"]
+    assert ("display-message", "--text=slate:finishing-updates") in offline["plymouth"]
     assert st.lastInstall["ok"]
 
 
@@ -356,13 +356,13 @@ def test_install_firmware_prepares_the_tpm_first(monkeypatch, tmp_path):
     monkeypatch.setattr(ru, "run", lambda cmd, timeout=0: runs.append(cmd) or (0, "", ""))
     fw = cached(tmp_path)
     assert ru.install_firmware(fw, cache=str(tmp_path))
-    assert runs[0] == ["/usr/libexec/raye-tpm", "prepare-firmware"]
+    assert runs[0] == ["/usr/libexec/slate-tpm", "prepare-firmware"]
     # no network at start-up: the cabinet downloaded beforehand is installed
     assert runs[1][:4] == ["fwupdmgr", "local-install", str(tmp_path / (fw[0]["sha256"] + ".cab")),
                            fw[0]["deviceId"]]
     assert "--no-reboot-check" in runs[1] and "update" not in runs[1]
-    # fwupd has written the new variables now: raye-tpm predicts them
-    assert runs[2] == ["/usr/libexec/raye-tpm", "prepare-firmware"] and len(runs) == 3
+    # fwupd has written the new variables now: slate-tpm predicts them
+    assert runs[2] == ["/usr/libexec/slate-tpm", "prepare-firmware"] and len(runs) == 3
 
 
 def test_install_firmware_predicts_again_after_a_failed_install(monkeypatch, tmp_path):
@@ -370,7 +370,7 @@ def test_install_firmware_predicts_again_after_a_failed_install(monkeypatch, tmp
     monkeypatch.setattr(ru, "run", lambda cmd, timeout=0: runs.append(cmd) or
                         ((1, "", "") if cmd[0] == "fwupdmgr" else (0, "", "")))
     assert not ru.install_firmware(cached(tmp_path), cache=str(tmp_path))
-    assert runs[-1] == ["/usr/libexec/raye-tpm", "prepare-firmware"]
+    assert runs[-1] == ["/usr/libexec/slate-tpm", "prepare-firmware"]
 
 
 def test_install_firmware_skipped_when_the_tpm_cannot_be_prepared(monkeypatch, tmp_path):
@@ -380,18 +380,18 @@ def test_install_firmware_skipped_when_the_tpm_cannot_be_prepared(monkeypatch, t
     assert len(runs) == 1
 
 
-def test_install_firmware_without_raye_tpm_installed(monkeypatch, tmp_path):
-    answers = {"/usr/libexec/raye-tpm": (127, "", ""), "fwupdmgr": (0, "", "")}
+def test_install_firmware_without_slate_tpm_installed(monkeypatch, tmp_path):
+    answers = {"/usr/libexec/slate-tpm": (127, "", ""), "fwupdmgr": (0, "", "")}
     monkeypatch.setattr(ru, "run", lambda cmd, timeout=0: answers[cmd[0]])
     assert ru.install_firmware(cached(tmp_path), cache=str(tmp_path))
     assert ru.install_firmware([])
 
 
 @pytest.mark.parametrize("rc, installed", [(0, True), (3, True), (1, False), (2, False), (4, False)])
-def test_install_firmware_follows_what_raye_tpm_says(monkeypatch, tmp_path, rc, installed):
+def test_install_firmware_follows_what_slate_tpm_says(monkeypatch, tmp_path, rc, installed):
     runs = []
     monkeypatch.setattr(ru, "run", lambda cmd, timeout=0: runs.append(cmd) or
-                        ((rc, "", "") if cmd[0].endswith("raye-tpm") else (0, "", "")))
+                        ((rc, "", "") if cmd[0].endswith("slate-tpm") else (0, "", "")))
     assert ru.install_firmware(cached(tmp_path), cache=str(tmp_path)) is installed
     assert any(c[0] == "fwupdmgr" for c in runs) is installed
 
@@ -585,7 +585,7 @@ def test_going_on_clears_the_update_words(paths, offline):
     st = ready_state(pending=PLAIN, count=len(PLAIN), kernelChange=False)
     ru.arm(st, "restart")
     ru.install_offline(st, now=1.0)
-    assert offline["plymouth"][-1] == ("display-message", "--text=raye:mode:boot")
+    assert offline["plymouth"][-1] == ("display-message", "--text=slate:mode:boot")
 
 
 def test_boot_files_reads_kernels_initramfs_and_the_esp(paths):
@@ -646,12 +646,12 @@ def test_continue_boot_never_isolates(systemctl):
 
 
 def test_upgrading_this_package_never_stops_the_install():
-    """raye-update is often in the set it installs. Its preinst used to stop
-    raye-update-install.service, that is the install itself: dpkg was killed
+    """slate-update is often in the set it installs. Its preinst used to stop
+    slate-update-install.service, that is the install itself: dpkg was killed
     in the middle, FailureAction restarted the PC, and the next start said
     "Finishing updates" and did it again, three times."""
     rules = open(os.path.join(os.path.dirname(__file__), "..", "debian", "rules")).read()
-    line = [l for l in rules.splitlines() if "raye-update-install" in l and "dh_installsystemd" in l]
+    line = [l for l in rules.splitlines() if "slate-update-install" in l and "dh_installsystemd" in l]
     assert line and "--no-stop-on-upgrade" in line[0]
 
 
@@ -688,7 +688,7 @@ def test_updates_get_one_pair_of_restore_points(paths, offline, snapper):
     ru.arm(st, "restart")
     ru.install_offline(ru.load(), now=1.0)
     pre, post = snapper_calls(offline)
-    assert "pre" in pre and "important=yes,raye=update" in pre
+    assert "pre" in pre and "important=yes,slate=update" in pre
     assert any(a.startswith("Before updates of ") for a in pre)
     assert post[post.index("--pre-number") + 1] == "42" and "post" in post
     # apt's own pair is off while we install, and on again after
@@ -739,7 +739,7 @@ def test_restart_into_updates_says_so_at_once(paths, no_tools):
     st = ready_state()
     ru.arm(st, "restart")
     assert ru.shutdown_screen() == 0
-    assert no_tools["plymouth"] == [("display-message", "--text=raye:mode:prepare")]
+    assert no_tools["plymouth"] == [("display-message", "--text=slate:mode:prepare")]
 
 
 def test_restart_sets_again_a_start_up_install_packagekit_took_away(paths, no_tools):
@@ -757,7 +757,7 @@ def test_restart_sets_again_a_start_up_install_packagekit_took_away(paths, no_to
     assert os.readlink(paths["link"]) == paths["target"]
     assert open(paths["target"]).read().strip() == st.readyId
     assert ru.load().armed == {"then": "restart", "at": 0}
-    assert no_tools["plymouth"] == [("display-message", "--text=raye:mode:prepare")]
+    assert no_tools["plymouth"] == [("display-message", "--text=slate:mode:prepare")]
 
 
 def test_restart_never_takes_over_another_tools_install(paths, no_tools):
@@ -787,7 +787,7 @@ def test_plain_restart_keeps_its_words(paths, no_tools, armed):
 
 
 def test_shutdown_screen_unit_runs_on_the_way_down():
-    u = unit_keys("raye-update-shutdown-screen.service")
+    u = unit_keys("slate-update-shutdown-screen.service")
     assert u[("[Unit]", "DefaultDependencies")] == "no"
     after = u[("[Unit]", "After")].split()
     for p in ("plymouth-reboot.service", "plymouth-poweroff.service", "plymouth-halt.service"):
@@ -800,19 +800,19 @@ def test_shutdown_screen_unit_runs_on_the_way_down():
     assert ("[Unit]", "ConditionPathIsSymbolicLink") not in u
     # started once PackageKit and the last look at the lists are down: they
     # are what takes the link away
-    for p in ("packagekit.service", "raye-update-catch-up.service"):
+    for p in ("packagekit.service", "slate-update-catch-up.service"):
         assert p in after
-    assert u[("[Service]", "ExecStart")] == "/usr/libexec/raye-update shutdown-screen"
+    assert u[("[Service]", "ExecStart")] == "/usr/libexec/slate-update shutdown-screen"
     assert set(u[("[Install]", "WantedBy")].split()) == {"reboot.target", "poweroff.target",
                                                           "halt.target"}
     here = os.path.dirname(__file__)
-    assert "data/raye-update-shutdown-screen.service usr/lib/systemd/system" in \
+    assert "data/slate-update-shutdown-screen.service usr/lib/systemd/system" in \
         open(os.path.join(here, "..", "debian", "install")).read()
     rules = open(os.path.join(here, "..", "debian", "rules")).read()
-    assert "raye-update-shutdown-screen" in rules
+    assert "slate-update-shutdown-screen" in rules
 
 
 def test_progress_unit_survives_a_burst_of_state_writes():
     # the install rewrites state.json several times a second; the default
-    # start limit failed the service and took raye-update-progress.path down
-    assert unit_keys("raye-update-progress.service")[("[Unit]", "StartLimitIntervalSec")] == "0"
+    # start limit failed the service and took slate-update-progress.path down
+    assert unit_keys("slate-update-progress.service")[("[Unit]", "StartLimitIntervalSec")] == "0"

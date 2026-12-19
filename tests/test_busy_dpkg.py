@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Another install that is running (the Store's daily update, an install in
-use, apt in a terminal) is not an update cut short. Raye Update 1.0.9 and
+use, apt in a terminal) is not an update cut short. Slate Update 1.0.9 and
 1.0.10 took dpkg's journal and its audit of that running install for an
 interrupted one, could not get dpkg's lock to "repair" it and stopped on
 "An earlier update was interrupted and couldn't be repaired yet": nothing
@@ -62,7 +62,7 @@ def test_looking_at_the_lock_never_keeps_it(tmp_path):
 
 def test_a_running_install_is_not_repaired(paths, journal, monkeypatch):
     (journal / "0003").write_text("")
-    apt = Apt(audit=" raye-shell half configured\n", fix_sim=FIX_SIM)
+    apt = Apt(audit=" slate-shell half configured\n", fix_sim=FIX_SIM)
     monkeypatch.setattr(ru, "run", apt.run)
     monkeypatch.setattr(ru, "dpkg_busy", lambda paths=None: True)
     st = ru.State(phase="ready")
@@ -114,7 +114,7 @@ def test_the_lock_message_of_dpkg_itself_is_a_lock_error():
 def test_a_real_failure_is_still_a_failure(paths, journal, monkeypatch):
     monkeypatch.setattr(ru, "dpkg_busy", lambda paths=None: False)
     monkeypatch.setattr(ru, "swap_nvidia_dkms", lambda: False)
-    apt = Apt(audit=" raye-wine\n", fix_sim=FIX_SIM, stuck=True, fix_rc=100)
+    apt = Apt(audit=" slate-wine\n", fix_sim=FIX_SIM, stuck=True, fix_rc=100)
     monkeypatch.setattr(ru, "run", apt.run)
     st = ru.State()
     assert ru.heal(st) is False
@@ -169,9 +169,9 @@ def test_retry_soon_is_a_one_shot_timer(monkeypatch, tmp_path):
     monkeypatch.setattr(ru, "SYSTEMD_RUN_DIR", str(tmp_path))
     ru.retry_soon()
     cmd = calls[0]
-    assert cmd[0] == "systemd-run" and "--unit=raye-update-retry" in cmd
+    assert cmd[0] == "systemd-run" and "--unit=slate-update-retry" in cmd
     assert f"--on-active={ru.BUSY_RETRY}" in cmd
-    assert cmd[-3:] == ["start", "--no-block", "raye-update.service"]
+    assert cmd[-3:] == ["start", "--no-block", "slate-update.service"]
     assert 300 <= ru.BUSY_RETRY <= 3600
 
 

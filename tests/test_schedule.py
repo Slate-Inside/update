@@ -76,9 +76,9 @@ def test_restart_due_restarts_at_the_picked_time(root, monkeypatch):
     ru.arm(st, "shutdown", at=100)
     ru.save(st)
     monkeypatch.setattr(ru.time, "time", lambda: 50.0)
-    assert ru.main(["raye-update", "restart-due"]) == 0 and root["power"] == []
+    assert ru.main(["slate-update", "restart-due"]) == 0 and root["power"] == []
     monkeypatch.setattr(ru.time, "time", lambda: 150.0)
-    assert ru.main(["raye-update", "restart-due"]) == 0
+    assert ru.main(["slate-update", "restart-due"]) == 0
     assert root["power"] == ["restart"]                  # restart into the install
     assert ru.load().armed == {"then": "shutdown", "at": 0}
 
@@ -88,7 +88,7 @@ def test_restart_due_arms_and_restarts_on_its_own(root, monkeypatch, paths):
     ru.save(ready(autoRestart=True, activeHours={"start": 8, "end": 17}))
     monkeypatch.setattr(ru.time, "time", lambda: 1000.0)
     monkeypatch.setattr(ru.time, "localtime", lambda t=None: type("T", (), {"tm_hour": 3})())
-    assert ru.main(["raye-update", "restart-due"]) == 0
+    assert ru.main(["slate-update", "restart-due"]) == 0
     assert root["power"] == ["restart"]
     assert os.readlink(paths["link"]) == paths["target"]
     assert ru.load().armed == {"then": "restart", "at": 0}
@@ -97,5 +97,5 @@ def test_restart_due_arms_and_restarts_on_its_own(root, monkeypatch, paths):
 def test_restart_due_quiet_in_active_hours(root, monkeypatch):
     ru.save(ready(autoRestart=True))
     monkeypatch.setattr(ru.time, "localtime", lambda t=None: type("T", (), {"tm_hour": 10})())
-    assert ru.main(["raye-update", "restart-due"]) == 0
+    assert ru.main(["slate-update", "restart-due"]) == 0
     assert root["power"] == []

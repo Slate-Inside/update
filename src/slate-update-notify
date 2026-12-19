@@ -1,15 +1,15 @@
 #!/bin/sh
-# User side of Raye Update: when a new set of updates waits for a restart,
+# User side of Slate Update: when a new set of updates waits for a restart,
 # say so once, with a button to restart and install right away.
 set -u
-state=${RAYE_UPDATE_STATE:-/var/lib/raye-update/state.json}
-seen=${XDG_STATE_HOME:-$HOME/.local/state}/raye/updates-notified
-seen_waiting=${XDG_STATE_HOME:-$HOME/.local/state}/raye/updates-waiting-notified
-seen_installed=${XDG_STATE_HOME:-$HOME/.local/state}/raye/updates-installed-notified
-seen_reboot=${XDG_STATE_HOME:-$HOME/.local/state}/raye/updates-reboot-notified
+state=${SLATE_UPDATE_STATE:-/var/lib/slate-update/state.json}
+seen=${XDG_STATE_HOME:-$HOME/.local/state}/slate/updates-notified
+seen_waiting=${XDG_STATE_HOME:-$HOME/.local/state}/slate/updates-waiting-notified
+seen_installed=${XDG_STATE_HOME:-$HOME/.local/state}/slate/updates-installed-notified
+seen_reboot=${XDG_STATE_HOME:-$HOME/.local/state}/slate/updates-reboot-notified
 # packages that take effect at a restart, installed while the PC runs
-flag=${RAYE_REBOOT_REQUIRED:-/run/reboot-required}
-boot_id=${RAYE_BOOT_ID:-/proc/sys/kernel/random/boot_id}
+flag=${SLATE_REBOOT_REQUIRED:-/run/reboot-required}
+boot_id=${SLATE_BOOT_ID:-/proc/sys/kernel/random/boot_id}
 [ -r "$state" ] || exit 0
 
 # one line each: mode ("ready"|"reboot"|"waiting"|"installed"|""), key of the set,
@@ -126,7 +126,7 @@ Riavvio necessario: $names"
 Restart required: $names"
              now="Restart now"; later="Later" ;;
     esac
-    answer=$(notify-send --app-name="Raye Update" --icon=system-software-update \
+    answer=$(notify-send --app-name="Slate Update" --icon=system-software-update \
         --action=restart="$now" --action=later="$later" --wait "$title" "$body")
     if [ "$answer" = restart ]; then
         # nothing to arm: the updates are in, the restart starts them
@@ -193,7 +193,7 @@ Installato: $names" ;;
              [ -n "$names" ] && body="$body
 Installed: $names" ;;
     esac
-    notify-send --app-name="Raye Update" --icon=system-software-update "$title" "$body"
+    notify-send --app-name="Slate Update" --icon=system-software-update "$title" "$body"
     exit 0
 fi
 
@@ -259,10 +259,10 @@ Pacchetti: $names"
 Packages: $names"
              open_lbl="Open Settings" ;;
     esac
-    answer=$(notify-send --app-name="Raye Update" --icon=system-software-update \
+    answer=$(notify-send --app-name="Slate Update" --icon=system-software-update \
         --action=settings="$open_lbl" --wait "$title" "$body")
     if [ "$answer" = settings ]; then
-        raye-settings --page update >/dev/null 2>&1 &
+        slate-settings --page update >/dev/null 2>&1 &
     fi
     exit 0
 fi
@@ -331,12 +331,12 @@ Restart required: $names"
          now="Restart now"; later="Later" ;;
 esac
 
-answer=$(notify-send --app-name="Raye Update" --icon=system-software-update \
+answer=$(notify-send --app-name="Slate Update" --icon=system-software-update \
     --action=restart="$now" --action=later="$later" --wait "$title" "$body")
 if [ "$answer" = restart ]; then
     # arm, then let Plasma end the session so apps can save their work;
     # logind is the way out when Plasma does not answer
-    if raye-update arm --then restart; then
+    if slate-update arm --then restart; then
         busctl --user call org.kde.Shutdown /Shutdown org.kde.Shutdown logoutAndReboot ||
             busctl call org.freedesktop.login1 /org/freedesktop/login1 \
                 org.freedesktop.login1.Manager Reboot b true

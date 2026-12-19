@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Raye Linux 1.0 runs the Raye kernel. The first start after the update
-(or any start until it is done) switches: with Secure Boot on, the Raye key
+"""SlateOS 1.0 runs the Slate kernel. The first start after the update
+(or any start until it is done) switches: with Secure Boot on, the Slate key
 is queued for the firmware and the console shows the six-digit code and the
 steps of the blue screen BEFORE the restart; without Secure Boot the kernel
 goes in at once and the PC restarts into its trial boot. A person away from
@@ -15,7 +15,7 @@ from conftest import ru
 
 
 class Setup:
-    """raye-kernel-setup, mokutil, nm-online and plymouth as one fake run()."""
+    """slate-kernel-setup, mokutil, nm-online and plymouth as one fake run()."""
 
     def __init__(self, due="yes", status="not-enrolled", code="042137", enroll_rc=0, online=True):
         self.due, self.status, self.code, self.enroll_rc, self.online = due, status, code, enroll_rc, online
@@ -40,7 +40,7 @@ class Setup:
 
 @pytest.fixture
 def world(tmp_path, monkeypatch, no_tools):
-    setup_bin = tmp_path / "raye-kernel-setup"
+    setup_bin = tmp_path / "slate-kernel-setup"
     setup_bin.write_text("")
     monkeypatch.setattr(ru, "KERNEL_SETUP", str(setup_bin))
     monkeypatch.setattr(ru, "KERNEL_SWITCH_TRIES", str(tmp_path / "lib" / "kernel-switch-tries"))
@@ -81,7 +81,7 @@ def test_secure_boot_shows_the_code_then_restarts(world, monkeypatch):
 def test_plymouth_shows_the_code_and_watches_for_a_key(world, monkeypatch, pressed):
     monkeypatch.setattr(ru, "plymouth_running", lambda: True)
     setup = Setup()
-    message = f"--text=raye:kernel-code:042137:{ru.KERNEL_KEY_WAIT // 60}"
+    message = f"--text=slate:kernel-code:042137:{ru.KERNEL_KEY_WAIT // 60}"
 
     def run(cmd, timeout):
         if cmd == ["plymouth", "watch-keystroke"]:
@@ -99,7 +99,7 @@ def test_plymouth_shows_the_code_and_watches_for_a_key(world, monkeypatch, press
     assert ("quit",) not in world["tools"]["plymouth"]
     if not pressed:
         assert world["tools"]["plymouth"][-2:] == [
-            ("hide-message", message), ("display-message", "--text=raye:clear"),
+            ("hide-message", message), ("display-message", "--text=slate:clear"),
         ]
     assert world["shown"] == []
     assert world["keys"]["waited"] == []
@@ -113,7 +113,7 @@ def test_plymouth_shows_installed_before_restart(world, monkeypatch, due, result
     def restart(action):
         assert action == "restart"
         assert world["tools"]["plymouth"] == [
-            ("display-message", "--text=raye:kernel-installed"),
+            ("display-message", "--text=slate:kernel-installed"),
         ]
 
     monkeypatch.setattr(ru, "power", restart)
@@ -176,7 +176,7 @@ def test_without_secure_boot_the_kernel_goes_in_and_the_pc_restarts(world, monke
     # the kernel may have to be downloaded: the network first
     assert s.names().index("nm-online -q") < s.names().index(f"{ru.KERNEL_SETUP} enroll")
     [text] = world["shown"]
-    assert "Raye kernel" in text and "code" not in text.lower()
+    assert "Slate kernel" in text and "code" not in text.lower()
     assert world["keys"]["waited"] == []
     assert world["tools"]["power"] == ["restart"]
 
@@ -200,43 +200,43 @@ def test_main_runs_it_as_root_only(monkeypatch):
     seen = []
     monkeypatch.setattr(ru, "kernel_switch", lambda: seen.append(1) or "not-due")
     monkeypatch.setattr(os, "geteuid", lambda: 0)
-    assert ru.main(["raye-update", "kernel-switch"]) == 0 and seen == [1]
+    assert ru.main(["slate-update", "kernel-switch"]) == 0 and seen == [1]
 
 
 def test_the_boot_unit_comes_before_the_sign_in_screen():
     unit = open(os.path.join(os.path.dirname(__file__), "..", "data",
-                             "raye-update-kernel-switch.service")).read()
-    assert "ExecStart=/usr/libexec/raye-update kernel-switch" in unit
+                             "slate-update-kernel-switch.service")).read()
+    assert "ExecStart=/usr/libexec/slate-update kernel-switch" in unit
     assert "Before=display-manager.service" in unit
-    assert "After=raye-kernel-finish.service" in unit
+    assert "After=slate-kernel-finish.service" in unit
     # never in the live session, never in the start-up that installs updates
     assert "ConditionKernelCommandLine=!boot=casper" in unit
     assert "WantedBy=multi-user.target" in unit
     rules = open(os.path.join(os.path.dirname(__file__), "..", "debian", "rules")).read()
-    assert "raye-update-kernel-switch.service" in rules
+    assert "slate-update-kernel-switch.service" in rules
     install = open(os.path.join(os.path.dirname(__file__), "..", "debian", "install")).read()
-    assert "data/raye-update-kernel-switch.service usr/lib/systemd/system" in install
+    assert "data/slate-update-kernel-switch.service usr/lib/systemd/system" in install
 
 
-def test_kernel_updates_come_with_linux_raye_once_it_is_published(monkeypatch):
-    # By name, a newer Raye kernel would go in before its key is enrolled
+def test_kernel_updates_come_with_linux_slate_once_it_is_published(monkeypatch):
+    # By name, a newer Slate kernel would go in before its key is enrolled
     # (a PC of the beta runs a kernel the earlier key signed): once the
-    # archive has linux-raye, kernel updates come through it and
-    # raye-kernel-setup installs it after the key is in.
+    # archive has linux-slate, kernel updates come through it and
+    # slate-kernel-setup installs it after the key is in.
     calls = []
 
     def run(cmd, timeout=0):
         calls.append(cmd)
-        if cmd[:3] == ["apt-cache", "show", "linux-raye"]:
-            return 0, "Package: linux-raye\n", ""
+        if cmd[:3] == ["apt-cache", "show", "linux-slate"]:
+            return 0, "Package: linux-slate\n", ""
         if cmd[0] == "dpkg-query":
-            return 0, "linux-image-7.0.0-40-raye install ok installed\n", ""
+            return 0, "linux-image-7.0.0-40-slate install ok installed\n", ""
         if cmd[:2] == ["apt-cache", "pkgnames"]:
-            return 0, "linux-image-7.0.0-40-raye\nlinux-image-7.0.14-44r4-raye\n", ""
+            return 0, "linux-image-7.0.0-40-slate\nlinux-image-7.0.14-44r4-slate\n", ""
         return 0, "", ""
     monkeypatch.setattr(ru, "run", run)
-    monkeypatch.setattr(ru, "FOLLOW_RAYE_KERNEL", True)
-    assert ru.raye_kernel_followups() == []
+    monkeypatch.setattr(ru, "FOLLOW_SLATE_KERNEL", True)
+    assert ru.slate_kernel_followups() == []
 
 
 def test_the_kernel_went_in_on_this_start_restart_into_it(world, monkeypatch):
@@ -247,5 +247,5 @@ def test_the_kernel_went_in_on_this_start_restart_into_it(world, monkeypatch):
     assert ru.kernel_switch() == "trial"
     assert not any(c[:2] == [ru.KERNEL_SETUP, "enroll"] for c in s.calls)
     [text] = world["shown"]
-    assert "Raye kernel" in text
+    assert "Slate kernel" in text
     assert world["tools"]["power"] == ["restart"] and tries(world) == 0

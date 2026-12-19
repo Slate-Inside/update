@@ -8,4 +8,4 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-ExecStart=/usr/libexec/raye-update progress
+ExecStart=/usr/libexec/slate-update progress

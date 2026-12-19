@@ -2,8 +2,8 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
-  <vendor>Raye Linux</vendor>
-  <action id="org.raye.update">
+  <vendor>SlateOS</vendor>
+  <action id="org.slate.update">
     <description>Install or schedule updates</description>
     <description xml:lang="fr">Installer ou planifier les mises à jour</description>
     <description xml:lang="es">Instalar o programar actualizaciones</description>
@@ -25,6 +25,6 @@
       <allow_inactive>auth_admin</allow_inactive>
       <allow_active>auth_admin</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/raye-update</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/slate-update</annotate>
   </action>
 </policyconfig>

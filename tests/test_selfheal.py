@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """An update cut short (power loss, a time limit on a slow disk) repairs
-itself before anything else; Raye Update installs its own fix first; a
+itself before anything else; Slate Update installs its own fix first; a
 version jump takes the packages it replaces; a failure names the package."""
 import inspect
 import os
@@ -48,7 +48,7 @@ def journal(tmp_path, monkeypatch):
     return d
 
 
-FIX_SIM = "Inst raye-shell [1.0~rc3] (1.0.31 Raye:resolute [all])\nConf raye-shell (1.0.31 Raye:resolute [all])\n"
+FIX_SIM = "Inst slate-shell [1.0~rc3] (1.0.31 Slate:resolute [all])\nConf slate-shell (1.0.31 Slate:resolute [all])\n"
 
 
 def test_a_clean_pc_is_left_alone(paths, journal, monkeypatch):
@@ -77,7 +77,7 @@ def test_a_dirty_dpkg_journal_is_finished(paths, journal, monkeypatch):
 
 
 def test_a_half_configured_pc_is_repaired_with_apt_fix_broken(paths, journal, monkeypatch):
-    apt = Apt(audit="The following packages are only half configured:\n raye-shell\n",
+    apt = Apt(audit="The following packages are only half configured:\n slate-shell\n",
               fix_sim=FIX_SIM)
     monkeypatch.setattr(ru, "run", apt.run)
     st = ru.State(phase="idle")
@@ -90,7 +90,7 @@ def test_a_half_configured_pc_is_repaired_with_apt_fix_broken(paths, journal, mo
 
 def test_the_repair_has_no_time_limit(paths, journal, monkeypatch):
     # a 2013 laptop with a hard disk: killing dpkg half way is what broke it
-    apt = Apt(audit=" raye-shell\n", fix_sim=FIX_SIM)
+    apt = Apt(audit=" slate-shell\n", fix_sim=FIX_SIM)
     monkeypatch.setattr(ru, "run", apt.run)
     ru.heal(ru.State())
     for cmd, timeout in apt.calls:
@@ -99,29 +99,29 @@ def test_the_repair_has_no_time_limit(paths, journal, monkeypatch):
 
 
 def test_the_repair_never_removes_a_protected_package(paths, journal, monkeypatch):
-    apt = Apt(audit=" raye-shell\n", stuck=True,
-              fix_sim="Remv raye-desktop [1.0~rc3]\nInst raye-shell (1.0.31 Raye:resolute [all])\n")
+    apt = Apt(audit=" slate-shell\n", stuck=True,
+              fix_sim="Remv slate-desktop [1.0~rc3]\nInst slate-shell (1.0.31 Slate:resolute [all])\n")
     monkeypatch.setattr(ru, "run", apt.run)
     st = ru.State(phase="idle")
     assert ru.heal(st) is False
     assert not apt.ran("-y", "-f", "install")
     assert st.phase == "error" and st.error["code"] == "repair-failed"
-    assert "raye-desktop" in st.error["detail"]
+    assert "slate-desktop" in st.error["detail"]
 
 
 def test_a_repair_that_does_not_end_names_the_package(paths, journal, monkeypatch):
-    apt = Apt(audit="The following packages are only half configured:\n raye-wine\n",
-              fix_sim="Conf raye-wine (11.22-1~raye4 Raye:resolute [amd64])\n", stuck=True, fix_rc=100)
+    apt = Apt(audit="The following packages are only half configured:\n slate-wine\n",
+              fix_sim="Conf slate-wine (11.22-1~slate4 Slate:resolute [amd64])\n", stuck=True, fix_rc=100)
     monkeypatch.setattr(ru, "run", apt.run)
     st = ru.State(phase="idle")
     assert ru.heal(st) is False
     assert st.error["code"] == "repair-failed"
-    assert "raye-wine" in st.error["detail"]
+    assert "slate-wine" in st.error["detail"]
 
 
 def test_the_page_says_it_repairs_while_it_does(paths, journal, monkeypatch):
     seen = []
-    apt = Apt(audit=" raye-shell\n", fix_sim=FIX_SIM)
+    apt = Apt(audit=" slate-shell\n", fix_sim=FIX_SIM)
     monkeypatch.setattr(ru, "run", apt.run)
     monkeypatch.setattr(ru, "save_run", lambda st: seen.append(st.phase))
     ru.heal(ru.State(phase="idle"))
@@ -141,7 +141,7 @@ def test_auto_repairs_before_it_reads_the_lists(paths, journal, monkeypatch):
 def test_auto_stops_on_a_repair_it_could_not_do(paths, journal, monkeypatch):
     monkeypatch.setattr(ru, "HEAL", True)
     def fail(st):
-        ru.set_error(st, "repair-failed", "raye-wine")
+        ru.set_error(st, "repair-failed", "slate-wine")
         return False
     monkeypatch.setattr(ru, "heal", fail)
     monkeypatch.setattr(ru, "check", lambda *a, **k: pytest.fail("no check on a broken dpkg"))
@@ -150,16 +150,16 @@ def test_auto_stops_on_a_repair_it_could_not_do(paths, journal, monkeypatch):
 
 
 def test_protected_removal_is_found():
-    assert ru.protected_removed("Remv raye-desktop [1.0]\n") == "raye-desktop"
+    assert ru.protected_removed("Remv slate-desktop [1.0]\n") == "slate-desktop"
     assert ru.protected_removed("Remv plasma-workspace:amd64 [6.6]\n") == "plasma-workspace"
-    assert ru.protected_removed("Remv synaptic [0.91]\nInst raye-shell (2 x [all])\n") == ""
+    assert ru.protected_removed("Remv synaptic [0.91]\nInst slate-shell (2 x [all])\n") == ""
 
 
 @pytest.mark.parametrize("text,name", [
-    ("dpkg: error processing package raye-wine (--configure):\n installed raye-wine package post-installation script subprocess returned error exit status 1\n", "raye-wine"),
-    ("Errors were encountered while processing:\n /var/cache/apt/archives/raye-proton_11.14+raye2_amd64.deb\n", "raye-proton"),
-    ("Errors were encountered while processing:\n linux-image-7.0.14-44r5-raye\n", "linux-image-7.0.14-44r5-raye"),
-    ("E: The package linux-image-7.0.14-44r5-raye needs to be reinstalled, but I can't find an archive for it.\n", "linux-image-7.0.14-44r5-raye"),
+    ("dpkg: error processing package slate-wine (--configure):\n installed slate-wine package post-installation script subprocess returned error exit status 1\n", "slate-wine"),
+    ("Errors were encountered while processing:\n /var/cache/apt/archives/slate-proton_11.14+slate2_amd64.deb\n", "slate-proton"),
+    ("Errors were encountered while processing:\n linux-image-7.0.14-44r5-slate\n", "linux-image-7.0.14-44r5-slate"),
+    ("E: The package linux-image-7.0.14-44r5-slate needs to be reinstalled, but I can't find an archive for it.\n", "linux-image-7.0.14-44r5-slate"),
     ("E: Could not get lock\n", ""),
 ])
 def test_the_failing_package_is_named(text, name):
@@ -170,7 +170,7 @@ def test_an_install_that_fails_names_the_package(paths, no_tools, monkeypatch):
     from test_install import ready_state
     st = ready_state()
     ru.arm(st, "restart")
-    out = "dpkg: error processing package raye-wine (--configure):\n"
+    out = "dpkg: error processing package slate-wine (--configure):\n"
     monkeypatch.setattr(ru, "heal", lambda st: True)
     monkeypatch.setattr(ru, "install_packages", lambda *a, **k: (False, out))
     monkeypatch.setattr(ru, "dpkg_half_configured", lambda: False)
@@ -178,7 +178,7 @@ def test_an_install_that_fails_names_the_package(paths, no_tools, monkeypatch):
     monkeypatch.setattr(ru, "restore_point_before", lambda now=None: None)
     monkeypatch.setattr(ru, "run", lambda cmd, timeout=3600: (0, "", ""))
     ru.install_offline(st)
-    assert st.error == {"code": "package-failed", "detail": "raye-wine"}
+    assert st.error == {"code": "package-failed", "detail": "slate-wine"}
 
 
 def test_an_interrupted_apt_message_is_not_something_went_wrong():
@@ -192,48 +192,48 @@ def test_installs_have_no_wall_clock_limit():
 
 def test_the_units_give_a_slow_disk_time():
     here = os.path.join(os.path.dirname(__file__), "..", "data")
-    for unit in ("raye-update.service", "raye-update-install.service", "raye-update-live@.service"):
+    for unit in ("slate-update.service", "slate-update-install.service", "slate-update-live@.service"):
         text = open(os.path.join(here, unit)).read()
         limit = [ln.split("=", 1)[1] for ln in text.splitlines() if ln.startswith("TimeoutStartSec=")]
         assert limit == ["infinity"], unit
 
 
-# --- Raye Update first -------------------------------------------------------
+# --- Slate Update first -------------------------------------------------------
 
 def _pending(*names):
-    return [{"name": n, "from": "1.0~rc3", "to": "1.0.9", "origin": "Raye:resolute",
+    return [{"name": n, "from": "1.0~rc3", "to": "1.0.9", "origin": "Slate:resolute",
              "kind": "system", "restart": True} for n in names]
 
 
-def test_raye_update_installs_itself_first_and_starts_again(paths, monkeypatch):
+def test_slate_update_installs_itself_first_and_starts_again(paths, monkeypatch):
     apt = Apt()
     monkeypatch.setattr(ru, "run", apt.run)
-    monkeypatch.delenv("RAYE_UPDATE_AGAIN", raising=False)
+    monkeypatch.delenv("SLATE_UPDATE_AGAIN", raising=False)
     started = []
-    st = ru.State(phase="ready", pending=_pending("raye-store", "raye-update"))
-    ru.update_myself_first(st, ["raye-update", "auto"],
+    st = ru.State(phase="ready", pending=_pending("slate-store", "slate-update"))
+    ru.update_myself_first(st, ["slate-update", "auto"],
                            execve=lambda path, argv, env: started.append((path, argv, env)))
-    assert apt.ran("install", "--only-upgrade", "raye-update")
+    assert apt.ran("install", "--only-upgrade", "slate-update")
     assert started and started[0][1][1:] == ["auto"]
-    assert started[0][2]["RAYE_UPDATE_AGAIN"] == "1"
+    assert started[0][2]["SLATE_UPDATE_AGAIN"] == "1"
 
 
 def test_once_started_again_it_does_not_loop(paths, monkeypatch):
     apt = Apt()
     monkeypatch.setattr(ru, "run", apt.run)
-    monkeypatch.setenv("RAYE_UPDATE_AGAIN", "1")
-    st = ru.State(phase="ready", pending=_pending("raye-update"))
-    ru.update_myself_first(st, ["raye-update", "auto"],
+    monkeypatch.setenv("SLATE_UPDATE_AGAIN", "1")
+    st = ru.State(phase="ready", pending=_pending("slate-update"))
+    ru.update_myself_first(st, ["slate-update", "auto"],
                            execve=lambda *a: pytest.fail("not twice"))
     assert not apt.ran("--only-upgrade")
 
 
-def test_nothing_to_do_when_raye_update_is_current(paths, monkeypatch):
+def test_nothing_to_do_when_slate_update_is_current(paths, monkeypatch):
     apt = Apt()
     monkeypatch.setattr(ru, "run", apt.run)
-    monkeypatch.delenv("RAYE_UPDATE_AGAIN", raising=False)
-    st = ru.State(phase="ready", pending=_pending("raye-store"))
-    ru.update_myself_first(st, ["raye-update", "auto"], execve=lambda *a: pytest.fail("no"))
+    monkeypatch.delenv("SLATE_UPDATE_AGAIN", raising=False)
+    st = ru.State(phase="ready", pending=_pending("slate-store"))
+    ru.update_myself_first(st, ["slate-update", "auto"], execve=lambda *a: pytest.fail("no"))
     assert not apt.ran("--only-upgrade")
 
 
@@ -241,9 +241,9 @@ def test_a_failed_self_install_goes_on_with_the_old_code(paths, monkeypatch):
     def run(cmd, timeout=3600):
         return (100, "", "E: broken") if "--only-upgrade" in cmd else (0, "", "")
     monkeypatch.setattr(ru, "run", run)
-    monkeypatch.delenv("RAYE_UPDATE_AGAIN", raising=False)
-    st = ru.State(phase="ready", pending=_pending("raye-update"))
-    ru.update_myself_first(st, ["raye-update", "auto"], execve=lambda *a: pytest.fail("no"))
+    monkeypatch.delenv("SLATE_UPDATE_AGAIN", raising=False)
+    st = ru.State(phase="ready", pending=_pending("slate-update"))
+    ru.update_myself_first(st, ["slate-update", "auto"], execve=lambda *a: pytest.fail("no"))
     assert st.phase == "ready"
 
 
@@ -253,7 +253,7 @@ def _jump(monkeypatch, removes, by_person=()):
     def run(cmd, timeout=3600):
         if "dist-upgrade" in cmd and "-s" in cmd:
             return 0, "".join(f"Remv {n} [1.0~rc3]\n" for n in removes) + \
-                "Inst raye-windows-ui [1.0~rc3] (2.0.3 Raye:resolute [all])\n", ""
+                "Inst slate-windows-ui [1.0~rc3] (2.0.3 Slate:resolute [all])\n", ""
         return 0, "", ""
     monkeypatch.setattr(ru, "run", run)
     monkeypatch.setattr(ru, "installed_by_a_person", lambda names: set(by_person) & set(names))
@@ -262,12 +262,12 @@ def _jump(monkeypatch, removes, by_person=()):
 
 
 def test_a_version_jump_takes_what_replaces_old_packages(monkeypatch):
-    _jump(monkeypatch, ["raye-windows-ui-legacy"])
+    _jump(monkeypatch, ["slate-windows-ui-legacy"])
     assert ru.upgrade_args([])[0] == "dist-upgrade"
 
 
 def test_a_jump_that_removes_a_protected_package_stays_an_upgrade(monkeypatch):
-    _jump(monkeypatch, ["raye-shell"])
+    _jump(monkeypatch, ["slate-shell"])
     assert ru.upgrade_args([])[:2] == ["upgrade", "--with-new-pkgs"]
 
 

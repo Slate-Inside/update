@@ -14,7 +14,7 @@ def pinned(cmd):
 
 
 class Apt:
-    """apt-get as raye-update calls it: the plain simulation, the one with
+    """apt-get as slate-update calls it: the plain simulation, the one with
     the pins, the install itself."""
 
     def __init__(self, plain="apt-simulate.txt", pins="apt-simulate-pinned.txt",
@@ -83,25 +83,25 @@ def downloaded(apt):
     ("libc6", True), ("libc6:i386", True), ("systemd", True), ("dbus", True), ("libdbus-1-3", True),
     ("libqt6core6t64", True), ("qml6-module-qtquick", True), ("libkf6kiocore6", True),
     ("plasma-workspace", True), ("kwin-wayland", True), ("libgl1-mesa-dri", True),
-    ("mesa-vulkan-drivers", True), ("raye-theme", True),
-    ("raye-shell", True), ("raye-style", True), ("raye-polkit-agent", False),
-    ("xdg-desktop-portal-raye", True), ("libtaskmanager6", True),
+    ("mesa-vulkan-drivers", True), ("slate-theme", True),
+    ("slate-shell", True), ("slate-style", True), ("slate-polkit-agent", False),
+    ("xdg-desktop-portal-slate", True), ("libtaskmanager6", True),
     ("libnotificationmanager1", True), ("libkworkspace6-6", True), ("libkpipewire6", True),
     ("liblayershellqtinterface6", True), ("libkwaylandclient6", True),
     ("libpowerdevilcore2", True), ("libkglobalacceld0", True), ("libksysguardsensors2", True),
     ("milou", True), ("libinput10", True),
-    ("raye-icon-theme", False), ("raye-sound-theme", False), ("raye-windows-ui", False),
-    ("firefox", False), ("raye-settings", False), ("raye-store", False), ("raye-update", False),
+    ("slate-icon-theme", False), ("slate-sound-theme", False), ("slate-windows-ui", False),
+    ("firefox", False), ("slate-settings", False), ("slate-store", False), ("slate-update", False),
     ("libssl3t64", False), ("libc6-dev", False), ("systemd-timesyncd", False),
-    ("linux-headers-7.0.0-12-generic", False), ("raye-kernel", False), ("raye-desktop", False),
+    ("linux-headers-7.0.0-12-generic", False), ("slate-kernel", False), ("slate-desktop", False),
     ("vlc", False), ("libgl1", False),
 ])
 def test_what_only_installs_at_start_up(name, offline):
     assert bool(ru.OFFLINE_PACKAGES.match(name.split(":", 1)[0])) == offline
 
 
-def test_raye_kernel_is_not_a_second_kernel():
-    assert ru.classify("raye-kernel", ["Raye:resolute"]) == "system"
+def test_slate_kernel_is_not_a_second_kernel():
+    assert ru.classify("slate-kernel", ["Slate:resolute"]) == "system"
     assert ru.classify("linux-image-7.0.0-12-generic", ["Ubuntu:26.04/resolute"]) == "kernel"
 
 
@@ -212,7 +212,7 @@ def test_a_failed_install_in_use_is_not_tried_again(apt, monkeypatch):
     ru.save(ru.install_live(downloaded(apt)))
     apt.calls.clear()
     # the timer comes back: the pinned simulation offers firefox again
-    assert ru.main(["raye-update", "auto"]) == 0
+    assert ru.main(["slate-update", "auto"]) == 0
     st = ru.load()
     assert all(restart_of(st).values()) and st.needsRestart
     assert not [c for c in apt.calls if c[0] == "systemctl"]
@@ -259,7 +259,7 @@ def test_a_cut_install_is_finished_before_apt_is_asked(apt, monkeypatch):
     apt.interrupted = True
     apt.calls.clear()
     monkeypatch.setattr(ru.os, "geteuid", lambda: 0)
-    assert ru.main(["raye-update", "check"]) == 0
+    assert ru.main(["slate-update", "check"]) == 0
     first = [c[:3] for c in apt.calls if c[0] in ("dpkg", "apt-get")]
     assert first[0] == ["dpkg", "--configure", "-a"]
     assert ru.load().phase == "ready"
@@ -334,34 +334,34 @@ def test_an_armed_set_installs_at_the_restart_not_now(apt):
 
 def test_auto_starts_the_install_in_use_after_the_download(apt, monkeypatch):
     monkeypatch.setattr(ru.os, "geteuid", lambda: 0)
-    assert ru.main(["raye-update", "auto"]) == 0
-    assert ["systemctl", "start", "--no-block", "raye-update-live@auto.service"] in apt.calls
+    assert ru.main(["slate-update", "auto"]) == 0
+    assert ["systemctl", "start", "--no-block", "slate-update-live@auto.service"] in apt.calls
 
 
 def test_auto_without_anything_for_now_starts_nothing(apt, monkeypatch):
     monkeypatch.setattr(ru.os, "geteuid", lambda: 0)
     apt.pins = "apt-simulate-none.txt"
-    assert ru.main(["raye-update", "auto"]) == 0
+    assert ru.main(["slate-update", "auto"]) == 0
     assert not [c for c in apt.calls if c[0] == "systemctl"]
 
 
 def test_the_install_button_runs_in_its_own_unit(apt, monkeypatch):
     monkeypatch.setattr(ru.os, "geteuid", lambda: 0)
-    assert ru.main(["raye-update", "install-now"]) == 0
-    assert ["systemctl", "start", "--no-block", "raye-update-live@now.service"] in apt.calls
+    assert ru.main(["slate-update", "install-now"]) == 0
+    assert ["systemctl", "start", "--no-block", "slate-update-live@now.service"] in apt.calls
 
 
 def test_check_now_starts_the_check_unit(apt, monkeypatch):
     # through pkexec, which waits for a password as long as it takes
     monkeypatch.setattr(ru.os, "geteuid", lambda: 0)
-    assert ru.main(["raye-update", "check-now"]) == 0
-    assert ["systemctl", "start", "--no-block", "raye-update.service"] in apt.calls
+    assert ru.main(["slate-update", "check-now"]) == 0
+    assert ["systemctl", "start", "--no-block", "slate-update.service"] in apt.calls
 
 
 def test_install_live_command_installs_and_saves(apt, monkeypatch):
     monkeypatch.setattr(ru.os, "geteuid", lambda: 0)
     ru.save(downloaded(apt))
-    assert ru.main(["raye-update", "install-live", "now"]) == 0
+    assert ru.main(["slate-update", "install-live", "now"]) == 0
     st = ru.load()
     assert st.phase == "ready" and "firefox" not in restart_of(st)
 
@@ -372,7 +372,7 @@ def test_one_install_in_use_at_a_time(apt, monkeypatch):
     with ru.live_lock() as held:
         assert held is not None
         assert ru.live_running()
-        assert ru.main(["raye-update", "install-live", "auto"]) == 0
+        assert ru.main(["slate-update", "install-live", "auto"]) == 0
     assert not [c for c in apt.streams if "--no-download" in c]
     assert not ru.live_running()
 
@@ -382,7 +382,7 @@ def test_an_install_in_use_cut_short_is_not_stuck(apt, monkeypatch):
     st.phase = "installing"
     ru.save(st)
     monkeypatch.setattr(ru.os, "geteuid", lambda: 0)
-    assert ru.main(["raye-update", "check"]) == 0
+    assert ru.main(["slate-update", "check"]) == 0
     assert ru.load().phase == "ready"
 
 
@@ -391,19 +391,19 @@ def test_the_install_in_use_survives_an_upgrade_of_this_package():
     dh_installsystemd knows about."""
     here = os.path.join(os.path.dirname(__file__), "..")
     rules = open(os.path.join(here, "debian", "rules")).read()
-    assert "raye-update-live" not in rules
-    assert "data/raye-update-live@.service usr/lib/systemd/system" in \
+    assert "slate-update-live" not in rules
+    assert "data/slate-update-live@.service usr/lib/systemd/system" in \
         open(os.path.join(here, "debian", "install")).read()
-    unit = open(os.path.join(here, "data", "raye-update-live@.service")).read()
-    assert "ExecStart=/usr/libexec/raye-update install-live %i" in unit
+    unit = open(os.path.join(here, "data", "slate-update-live@.service")).read()
+    assert "ExecStart=/usr/libexec/slate-update install-live %i" in unit
     # a restart or shutdown waits for dpkg instead of cutting it
     assert "KillSignal=SIGCONT" in unit
 
 
 def test_only_the_install_button_is_allowed_without_a_password():
-    rules = open(os.path.join(os.path.dirname(__file__), "..", "data", "50-raye-update.rules")).read()
-    assert '"raye-update-live@now.service"' in rules
-    assert "raye-update-live@auto" not in rules
+    rules = open(os.path.join(os.path.dirname(__file__), "..", "data", "50-slate-update.rules")).read()
+    assert '"slate-update-live@now.service"' in rules
+    assert "slate-update-live@auto" not in rules
 
 
 def test_a_killed_install_in_use_stops_saying_installing(apt, monkeypatch):
@@ -413,9 +413,9 @@ def test_a_killed_install_in_use_stops_saying_installing(apt, monkeypatch):
     ru.save(st)
     with ru.live_lock() as held:
         # still running: left alone
-        assert held is not None and ru.main(["raye-update", "live-ended"]) == 0
+        assert held is not None and ru.main(["slate-update", "live-ended"]) == 0
         assert ru.load().phase == "installing"
-    assert ru.main(["raye-update", "live-ended"]) == 0
+    assert ru.main(["slate-update", "live-ended"]) == 0
     assert (ru.load().phase, ru.load().installPercent) == ("ready", 0)
 
 
@@ -425,14 +425,14 @@ def test_live_ended_leaves_an_armed_set_alone(apt, monkeypatch):
     ru.arm(st, "restart")
     st.phase = "installing"
     ru.save(st)
-    ru.main(["raye-update", "live-ended"])
+    ru.main(["slate-update", "live-ended"])
     assert ru.load().phase == "installing"
 
 
 def test_the_live_unit_cleans_up_after_itself():
     unit = open(os.path.join(os.path.dirname(__file__), "..", "data",
-                             "raye-update-live@.service")).read()
-    assert "ExecStopPost=/usr/libexec/raye-update live-ended" in unit
+                             "slate-update-live@.service")).read()
+    assert "ExecStopPost=/usr/libexec/slate-update live-ended" in unit
 
 
 # Restart now during an install in use (measured on rc2 in VM 130): apt holds
@@ -448,12 +448,12 @@ def test_restart_now_during_an_install_in_use_waits_for_its_end(apt, no_tools, m
     ru.save(st)
     with ru.live_lock() as held:
         assert held is not None
-        assert ru.main(["raye-update", "arm", "--then", "restart", "--now"]) == 0
+        assert ru.main(["slate-update", "arm", "--then", "restart", "--now"]) == 0
         assert no_tools["power"] == []          # not while dpkg works
         armed = ru.load().armed
         assert armed and armed.get("afterInstall") is True
     assert "restarts when the updates in use are installed" in capsys.readouterr().err
-    ru.main(["raye-update", "live-ended"])
+    ru.main(["slate-update", "live-ended"])
     assert no_tools["power"] == ["restart"]
     assert not ru.load().armed.get("afterInstall")
     assert ru.load().phase == "armed"
@@ -466,9 +466,9 @@ def test_restart_after_the_install_in_use_not_while_the_pc_stops(apt, no_tools, 
     ru.save(st)
     with ru.live_lock():
         monkeypatch.setattr(ru, "system_stopping", lambda: False)
-        assert ru.main(["raye-update", "arm", "--then", "restart", "--now"]) == 0
+        assert ru.main(["slate-update", "arm", "--then", "restart", "--now"]) == 0
     monkeypatch.setattr(ru, "system_stopping", lambda: True)
-    ru.main(["raye-update", "live-ended"])
+    ru.main(["slate-update", "live-ended"])
     assert no_tools["power"] == []
 
 
@@ -477,12 +477,12 @@ def test_restart_now_without_an_install_in_use_restarts_at_once(apt, no_tools, m
     st = downloaded(apt)
     st.phase = "installing"         # left by an install that died
     ru.save(st)
-    assert ru.main(["raye-update", "arm", "--then", "restart", "--now"]) == 0
+    assert ru.main(["slate-update", "arm", "--then", "restart", "--now"]) == 0
     assert no_tools["power"] == ["restart"]
 
 
 def test_the_live_unit_does_not_hold_a_shutdown_for_twenty_minutes():
     unit = open(os.path.join(os.path.dirname(__file__), "..", "data",
-                             "raye-update-live@.service")).read()
+                             "slate-update-live@.service")).read()
     value = re.search(r"^TimeoutStopSec=(\d+)min$", unit, re.M)
     assert value and int(value.group(1)) <= 5

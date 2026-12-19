@@ -1,4 +1,4 @@
-"""Raye Update says root and sudo, never administrator, in what it shows:
+"""Slate Update says root and sudo, never administrator, in what it shows:
 notifications, the polkit prompt, unit descriptions. Comments may keep it."""
 import pathlib
 import re

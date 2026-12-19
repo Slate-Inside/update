@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The apt options Raye Update relies on, against the real apt: a small
+"""The apt options Slate Update relies on, against the real apt: a small
 archive and an apt root of their own under tmp_path, dpkg replaced by
 /bin/true. Nothing of the machine running the tests is read or changed."""
 import email.utils
@@ -34,7 +34,7 @@ def make_archive(repo):
         with open(os.path.join(repo, filename), "wb") as f:
             f.write(data)
         lines = [f"Package: {name}", f"Version: {version}", "Architecture: all",
-                 "Maintainer: Raye <raye@example.org>", f"Filename: ./{filename}",
+                 "Maintainer: Slate <slate@example.org>", f"Filename: ./{filename}",
                  f"Size: {len(data)}", f"SHA256: {hashlib.sha256(data).hexdigest()}",
                  "Description: test"]
         if depends:
@@ -47,8 +47,8 @@ def make_archive(repo):
         f.write(packages)
     with open(os.path.join(repo, "Release"), "w") as f:
         # the system's archive: without an origin its packages would be apps,
-        # which Raye Update leaves to the Store
-        f.write(f"Origin: Raye\nLabel: Raye\nDate: {email.utils.formatdate(usegmt=True)}\nSHA256:\n"
+        # which Slate Update leaves to the Store
+        f.write(f"Origin: Slate\nLabel: Slate\nDate: {email.utils.formatdate(usegmt=True)}\nSHA256:\n"
                 f" {hashlib.sha256(packages).hexdigest()} {len(packages)} Packages\n")
 
 
@@ -61,7 +61,7 @@ def real_apt(tmp_path, paths, monkeypatch):
         (root / d).mkdir(parents=True)
     (root / "var/lib/dpkg/status").write_text("".join(
         f"Package: {n}\nStatus: install ok installed\nVersion: 1\nArchitecture: all\n"
-        f"Maintainer: Raye <raye@example.org>\nDescription: test\n\n" for n, *_ in PACKAGES))
+        f"Maintainer: Slate <slate@example.org>\nDescription: test\n\n" for n, *_ in PACKAGES))
     # copy:, not file:, so apt "downloads" into the cache like it would over the network
     (root / "etc/apt/sources.list").write_text(f"deb [trusted=yes] copy:{repo} ./\n")
     opts = ["-o", f"Dir={root}", "-o", f"Dir::State::status={root}/var/lib/dpkg/status",

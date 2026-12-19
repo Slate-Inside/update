@@ -25,7 +25,7 @@ def ready():
 def test_status_needs_no_root(paths, monkeypatch, capsys):
     monkeypatch.setattr(ru.os, "geteuid", lambda: 1000)
     ru.save(ready())
-    assert ru.main(["raye-update", "status"]) == 0
+    assert ru.main(["slate-update", "status"]) == 0
     d = json.loads(capsys.readouterr().out)
     assert d["phase"] == "ready" and d["state"] == "ready" and ru.validate(d) == []
 
@@ -34,12 +34,12 @@ def test_status_needs_no_root(paths, monkeypatch, capsys):
                                  "active-hours", "auto-restart", "restart-due", "install-offline"])
 def test_changes_need_root(paths, monkeypatch, cmd):
     monkeypatch.setattr(ru.os, "geteuid", lambda: 1000)
-    assert ru.main(["raye-update", cmd]) == 1
+    assert ru.main(["slate-update", cmd]) == 1
 
 
 def test_arm_then_restart(root, paths):
     ru.save(ready())
-    assert ru.main(["raye-update", "arm", "--then", "restart"]) == 0
+    assert ru.main(["slate-update", "arm", "--then", "restart"]) == 0
     st = ru.load()
     assert st.phase == "armed" and st.armed == {"then": "restart", "at": 0}
     assert root["power"] == []                      # arm does not restart by itself
@@ -47,7 +47,7 @@ def test_arm_then_restart(root, paths):
 
 def test_arm_then_shutdown_now_restarts_into_the_install(root):
     ru.save(ready())
-    assert ru.main(["raye-update", "arm", "--then", "shutdown", "--now"]) == 0
+    assert ru.main(["slate-update", "arm", "--then", "shutdown", "--now"]) == 0
     assert root["power"] == ["restart"]
     assert ru.load().armed["then"] == "shutdown"
 
@@ -55,7 +55,7 @@ def test_arm_then_shutdown_now_restarts_into_the_install(root):
 def test_arm_at_a_picked_time(root, monkeypatch):
     monkeypatch.setattr(ru.time, "time", lambda: 1000.0)
     ru.save(ready())
-    assert ru.main(["raye-update", "arm", "--then", "restart", "--at", "4600"]) == 0
+    assert ru.main(["slate-update", "arm", "--then", "restart", "--at", "4600"]) == 0
     assert ru.load().armed == {"then": "restart", "at": 4600}
 
 
@@ -68,64 +68,64 @@ def test_arm_at_a_picked_time(root, monkeypatch):
 def test_arm_refuses_bad_arguments(root, monkeypatch, args):
     monkeypatch.setattr(ru.time, "time", lambda: 1000.0)
     ru.save(ready())
-    assert ru.main(["raye-update", "arm", *args]) == 2
+    assert ru.main(["slate-update", "arm", *args]) == 2
     assert ru.load().armed is None
 
 
 def test_arm_without_downloads(root):
     ru.save(ru.State())
-    assert ru.main(["raye-update", "arm", "--then", "restart"]) == 3
+    assert ru.main(["slate-update", "arm", "--then", "restart"]) == 3
 
 
 def test_arm_when_another_tool_armed(root, paths):
     os.symlink("/var/lib/PackageKit/prepared-update", paths["link"])
     ru.save(ready())
-    assert ru.main(["raye-update", "arm", "--then", "restart"]) == 4
+    assert ru.main(["slate-update", "arm", "--then", "restart"]) == 4
 
 
 def test_disarm(root, paths):
     ru.save(ready())
-    ru.main(["raye-update", "arm", "--then", "restart"])
-    assert ru.main(["raye-update", "disarm"]) == 0
+    ru.main(["slate-update", "arm", "--then", "restart"])
+    assert ru.main(["slate-update", "disarm"]) == 0
     assert ru.load().phase == "ready" and not os.path.lexists(paths["link"])
 
 
 def test_pause_and_resume(root):
-    assert ru.main(["raye-update", "pause", "3"]) == 0
+    assert ru.main(["slate-update", "pause", "3"]) == 0
     assert ru.load().phase == "paused"
-    assert ru.main(["raye-update", "resume"]) == 0
+    assert ru.main(["slate-update", "resume"]) == 0
     assert ru.load().pausedUntil == 0
     for bad in (["pause"], ["pause", "0"], ["pause", "six"], ["pause", "6"]):
-        assert ru.main(["raye-update", *bad]) == 2
+        assert ru.main(["slate-update", *bad]) == 2
 
 
 def test_active_hours(root):
-    assert ru.main(["raye-update", "active-hours", "22", "6"]) == 0
+    assert ru.main(["slate-update", "active-hours", "22", "6"]) == 0
     assert ru.load().activeHours == {"start": 22, "end": 6}
     for bad in ([], ["8"], ["8", "8"], ["0", "20"], ["a", "b"], ["8", "17", "x"]):
-        assert ru.main(["raye-update", "active-hours", *bad]) == 2
+        assert ru.main(["slate-update", "active-hours", *bad]) == 2
     assert ru.load().activeHours == {"start": 22, "end": 6}
 
 
 def test_auto_restart(root):
-    assert ru.main(["raye-update", "auto-restart", "on"]) == 0
+    assert ru.main(["slate-update", "auto-restart", "on"]) == 0
     assert ru.load().autoRestart is True
-    assert ru.main(["raye-update", "auto-restart", "off"]) == 0
+    assert ru.main(["slate-update", "auto-restart", "off"]) == 0
     assert ru.load().autoRestart is False
-    assert ru.main(["raye-update", "auto-restart", "yes"]) == 2
+    assert ru.main(["slate-update", "auto-restart", "yes"]) == 2
 
 
 def test_unknown_command(root):
-    assert ru.main(["raye-update", "frobnicate"]) == 2
+    assert ru.main(["slate-update", "frobnicate"]) == 2
 
 
 def test_install_offline_command_powers_off_when_asked(root, monkeypatch):
     monkeypatch.setattr(ru, "install_offline", lambda st: "shutdown")
-    assert ru.main(["raye-update", "install-offline"]) == 0
+    assert ru.main(["slate-update", "install-offline"]) == 0
     assert root["power"] == ["shutdown"]
     monkeypatch.setattr(ru, "install_offline", lambda st: None)
     root["power"].clear()
-    assert ru.main(["raye-update", "install-offline"]) == 0
+    assert ru.main(["slate-update", "install-offline"]) == 0
     assert root["power"] == []
 
 
@@ -133,23 +133,23 @@ def test_install_offline_command_goes_on_to_the_desktop(root, monkeypatch):
     went = []
     monkeypatch.setattr(ru, "install_offline", lambda st: "continue")
     monkeypatch.setattr(ru, "continue_boot", lambda: went.append(1) or True)
-    assert ru.main(["raye-update", "install-offline"]) == 0
+    assert ru.main(["slate-update", "install-offline"]) == 0
     assert went == [1] and root["power"] == []
 
 
 def test_install_offline_command_restarts_when_going_on_fails(root, monkeypatch):
     monkeypatch.setattr(ru, "install_offline", lambda st: "continue")
     monkeypatch.setattr(ru, "continue_boot", lambda: False)
-    assert ru.main(["raye-update", "install-offline"]) == 0
+    assert ru.main(["slate-update", "install-offline"]) == 0
     assert root["power"] == ["restart"]
-    assert root["plymouth"][-1] == ("display-message", "--text=raye:mode:reboot")
+    assert root["plymouth"][-1] == ("display-message", "--text=slate:mode:reboot")
 
 
 def test_install_offline_command_says_restarting_before_it_restarts(root, monkeypatch):
     monkeypatch.setattr(ru, "install_offline", lambda st: "restart")
-    assert ru.main(["raye-update", "install-offline"]) == 0
+    assert ru.main(["slate-update", "install-offline"]) == 0
     assert root["power"] == ["restart"]
-    assert root["plymouth"][-1] == ("display-message", "--text=raye:mode:reboot")
+    assert root["plymouth"][-1] == ("display-message", "--text=slate:mode:reboot")
 
 
 # --- taskbar progress --------------------------------------------------------
@@ -181,7 +181,7 @@ def test_emit_progress_sends_the_unity_signal(monkeypatch):
     cmd = calls[0]
     assert cmd[:3] == ["gdbus", "emit", "--session"]
     assert "com.canonical.Unity.LauncherEntry.Update" in cmd
-    assert cmd[-2] == "'application://org.raye.settings.desktop'"
+    assert cmd[-2] == "'application://org.slate.settings.desktop'"
     assert cmd[-1] == "{'progress': <0.456>, 'progress-visible': <true>}"
 
 
@@ -190,9 +190,9 @@ def test_emit_progress_reaches_a_session_bus():
     if subprocess.run(["sh", "-c", "command -v dbus-run-session && command -v gdbus"],
                       capture_output=True).returncode != 0:
         pytest.skip("no dbus-run-session or gdbus here")
-    script = ("import sys; sys.path.insert(0, %r); import raye_update as ru; "
+    script = ("import sys; sys.path.insert(0, %r); import slate_update as ru; "
               "import subprocess as s; "
-              "r = s.run(['gdbus','emit','--session','--object-path','/org/raye/update','--signal',"
+              "r = s.run(['gdbus','emit','--session','--object-path','/org/slate/update','--signal',"
               "'com.canonical.Unity.LauncherEntry.Update', \"'%s'\", "
               "\"{'progress': <0.5>, 'progress-visible': <true>}\"], capture_output=True, text=True); "
               "print(r.returncode, r.stderr)") % (os.path.join(HERE, "..", "src"), ru.SETTINGS_APP)
@@ -202,14 +202,14 @@ def test_emit_progress_reaches_a_session_bus():
 
 
 def test_wrapper_runs_status_without_pkexec(tmp_path):
-    """src/raye-update: status straight away, root commands through pkexec."""
-    wrapper = os.path.join(HERE, "..", "src", "raye-update")
+    """src/slate-update: status straight away, root commands through pkexec."""
+    wrapper = os.path.join(HERE, "..", "src", "slate-update")
     log = tmp_path / "log"
     for name in ("pkexec", "libexec"):
         f = tmp_path / name
         f.write_text(f'#!/bin/sh\necho "{name} $*" >> {log}\n')
         f.chmod(0o755)
-    env = {**os.environ, "RAYE_UPDATE_LIBEXEC": str(tmp_path / "libexec"),
+    env = {**os.environ, "SLATE_UPDATE_LIBEXEC": str(tmp_path / "libexec"),
            "PATH": f"{tmp_path}:{os.environ['PATH']}"}
     subprocess.run([wrapper, "status"], env=env, check=True)
     subprocess.run([wrapper, "arm", "--then", "restart"], env=env, check=True)
@@ -222,12 +222,12 @@ def test_wrapper_runs_status_without_pkexec(tmp_path):
 
 
 def test_a_standard_user_types_the_password_every_time():
-    # auth_admin_keep let a child's session run any raye-update command for
+    # auth_admin_keep let a child's session run any slate-update command for
     # five minutes after a parent typed it (pause 5, disarm); admins get YES
-    # from 50-raye-update.rules
+    # from 50-slate-update.rules
     import xml.etree.ElementTree as ET
     here = os.path.join(os.path.dirname(__file__), "..", "data")
-    action = ET.parse(os.path.join(here, "org.raye.update.policy")).find("action")
+    action = ET.parse(os.path.join(here, "org.slate.update.policy")).find("action")
     assert {d.tag: d.text for d in action.find("defaults")} == {
         "allow_any": "auth_admin", "allow_inactive": "auth_admin", "allow_active": "auth_admin"}
-    assert 'action.id == "org.raye.update"' in open(os.path.join(here, "50-raye-update.rules")).read()
+    assert 'action.id == "org.slate.update"' in open(os.path.join(here, "50-slate-update.rules")).read()

@@ -2,7 +2,7 @@
 Description=Watch for update downloads
 
 [Path]
-PathChanged=/var/lib/raye-update/state.json
+PathChanged=/var/lib/slate-update/state.json
 
 [Install]
 WantedBy=default.target

@@ -13,7 +13,7 @@ from test_live import apt, downloaded  # noqa: F401  (fixture)
 SET = ["firefox_146.0+build1-0ubuntu1_amd64.deb", "libc6_2.42-1ubuntu2_amd64.deb",
        "libgl1_1.7.0-2_i386.deb", "linux-image-7.0.0-12-generic_7.0.0-12.12_amd64.deb",
        "linux-modules-7.0.0-12-generic_7.0.0-12.12_amd64.deb", "linux-generic_7.0.0.12.12_amd64.deb",
-       "nvidia-driver-580_580.105-0ubuntu1_amd64.deb", "raye-wine-compat_0.5.6_amd64.deb"]
+       "nvidia-driver-580_580.105-0ubuntu1_amd64.deb", "slate-wine-compat_0.5.6_amd64.deb"]
 
 
 @pytest.fixture
@@ -128,8 +128,8 @@ def test_install_in_use_blocked_by_another_install_keeps_the_packages(apt, cache
 
 
 def test_install_in_use_keeps_the_swap_for_the_restart(apt, cache, monkeypatch):
-    # raye-wine waits for the restart: what replaces the old Windows layer
+    # slate-wine waits for the restart: what replaces the old Windows layer
     # with it is downloaded beside it and must still be there then
-    monkeypatch.setattr(ru, "obsolete_plan", lambda coming=(): ["raye-wine-compat", "wine-stable-"])
+    monkeypatch.setattr(ru, "obsolete_plan", lambda coming=(): ["slate-wine-compat", "wine-stable-"])
     ru.install_live(downloaded(apt))
-    assert "raye-wine-compat_0.5.6_amd64.deb" in debs(cache)
+    assert "slate-wine-compat_0.5.6_amd64.deb" in debs(cache)

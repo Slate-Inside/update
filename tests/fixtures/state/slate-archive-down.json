@@ -45,7 +45,7 @@
   "installAttempts": 0,
   "brokenSources": [
     {
-      "uri": "mirror+file:/etc/apt/mirrors/raye.list",
+      "uri": "mirror+file:/etc/apt/mirrors/slate.list",
       "problem": "offline"
     }
   ],

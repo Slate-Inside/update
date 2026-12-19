@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Kernel security updates go in with the rest: Ubuntu's through its meta
-package, the Raye kernel by name (each of its versions is a new package),
+package, the Slate kernel by name (each of its versions is a new package),
 and the old ones left to apt's own rule, which keeps the newest two."""
 from conftest import ru
 
@@ -15,23 +15,23 @@ def test_ubuntu_kernel_comes_with_the_upgrade():
     assert all(ru.OFFLINE_PACKAGES.match(n) for n in kinds)
 
 
-def test_newer_raye_kernel_is_added():
-    images = ["linux-image-7.0.14-raye"]
-    available = ["linux-image-7.0.14-raye", "linux-image-7.0.15-raye", "linux-image-7.0.9-raye",
-                 "linux-image-7.0.15-raye-dbg", "linux-headers-7.0.15-raye"]
-    assert ru.kernel_followups(images, [], available) == ["linux-image-7.0.15-raye"]
+def test_newer_slate_kernel_is_added():
+    images = ["linux-image-7.0.14-slate"]
+    available = ["linux-image-7.0.14-slate", "linux-image-7.0.15-slate", "linux-image-7.0.9-slate",
+                 "linux-image-7.0.15-slate-dbg", "linux-headers-7.0.15-slate"]
+    assert ru.kernel_followups(images, [], available) == ["linux-image-7.0.15-slate"]
     # its headers too when the old ones are there (DKMS needs them)
-    assert ru.kernel_followups(images, ["linux-headers-7.0.14-raye"], available) == \
-        ["linux-image-7.0.15-raye", "linux-headers-7.0.15-raye"]
-    assert ru.upgrade_args(["linux-image-7.0.15-raye"]) == \
-        ["upgrade", "--with-new-pkgs", "linux-image-7.0.15-raye"]
+    assert ru.kernel_followups(images, ["linux-headers-7.0.14-slate"], available) == \
+        ["linux-image-7.0.15-slate", "linux-headers-7.0.15-slate"]
+    assert ru.upgrade_args(["linux-image-7.0.15-slate"]) == \
+        ["upgrade", "--with-new-pkgs", "linux-image-7.0.15-slate"]
 
 
-def test_nothing_without_a_raye_kernel_or_a_newer_one():
-    assert ru.kernel_followups([], [], ["linux-image-7.0.15-raye"]) == []
-    assert ru.kernel_followups(["linux-image-7.0.15-raye"], [], ["linux-image-7.0.15-raye"]) == []
+def test_nothing_without_a_slate_kernel_or_a_newer_one():
+    assert ru.kernel_followups([], [], ["linux-image-7.0.15-slate"]) == []
+    assert ru.kernel_followups(["linux-image-7.0.15-slate"], [], ["linux-image-7.0.15-slate"]) == []
     # numbers, not letters: 7.0.9 is older than 7.0.14
-    assert ru.kernel_followups(["linux-image-7.0.14-raye"], [], ["linux-image-7.0.9-raye"]) == []
+    assert ru.kernel_followups(["linux-image-7.0.14-slate"], [], ["linux-image-7.0.9-slate"]) == []
 
 
 class Apt:
@@ -55,32 +55,32 @@ class Apt:
 
 
 def test_reads_the_system(monkeypatch):
-    apt = Apt(["linux-image-7.0.14-raye", "linux-image-7.0.0-43-generic"],
-              ["linux-image-7.0.14-raye", "linux-image-7.0.16-raye"])
+    apt = Apt(["linux-image-7.0.14-slate", "linux-image-7.0.0-43-generic"],
+              ["linux-image-7.0.14-slate", "linux-image-7.0.16-slate"])
     monkeypatch.setattr(ru, "run", apt.run)
-    monkeypatch.setattr(ru, "FOLLOW_RAYE_KERNEL", True)
-    assert ru.raye_kernel_followups() == ["linux-image-7.0.16-raye"]
+    monkeypatch.setattr(ru, "FOLLOW_SLATE_KERNEL", True)
+    assert ru.slate_kernel_followups() == ["linux-image-7.0.16-slate"]
     # published but not installable yet: the upgrade goes on without it
     apt.installable = False
-    assert ru.raye_kernel_followups() == []
+    assert ru.slate_kernel_followups() == []
 
 
-def test_old_raye_kernels_left_to_apt(monkeypatch):
+def test_old_slate_kernels_left_to_apt(monkeypatch):
     # named on the command line they would stay "manual" forever; marked
     # automatic, apt's kernel rule keeps the running one and the newest two
-    apt = Apt(["linux-image-7.0.14-raye", "linux-image-7.0.16-raye", "linux-headers-7.0.16-raye"], [])
+    apt = Apt(["linux-image-7.0.14-slate", "linux-image-7.0.16-slate", "linux-headers-7.0.16-slate"], [])
     monkeypatch.setattr(ru, "run", apt.run)
-    ru.settle_raye_kernels(["linux-image-7.0.16-raye"])
+    ru.settle_slate_kernels(["linux-image-7.0.16-slate"])
     marks = [c for c in apt.calls if c[:2] == ["apt-mark", "auto"]]
-    assert marks == [["apt-mark", "auto", "linux-image-7.0.14-raye", "linux-image-7.0.16-raye",
-                      "linux-headers-7.0.16-raye"]]
+    assert marks == [["apt-mark", "auto", "linux-image-7.0.14-slate", "linux-image-7.0.16-slate",
+                      "linux-headers-7.0.16-slate"]]
     apt.calls.clear()
-    ru.settle_raye_kernels([])
+    ru.settle_slate_kernels([])
     assert apt.calls == []
 
 
 def test_unattended_removes_old_kernels():
     import pathlib
-    conf = pathlib.Path(__file__).resolve().parents[2] / "iso/packages/raye-base/release/updates/52raye-unattended-upgrades"
+    conf = pathlib.Path(__file__).resolve().parents[2] / "iso/packages/slate-base/release/updates/52slate-unattended-upgrades"
     if conf.exists():
         assert 'Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";' in conf.read_text()

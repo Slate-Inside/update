@@ -29,7 +29,7 @@ def slow_offline(paths, no_tools, monkeypatch, screen_paths):
     """install_packages reports items like apt does: a kernel, its trigger,
     then a plain package."""
     rec = {"plymouth": no_tools["plymouth"]}
-    steps = [("linux-image-7.0.15-raye", 40.0), ("initramfs-tools", 90.0),
+    steps = [("linux-image-7.0.15-slate", 40.0), ("initramfs-tools", 90.0),
              ("firefox:amd64", 95.0)]
 
     def fake_install(on_percent, on_item=None, **kw):
@@ -54,10 +54,10 @@ def test_getting_ready_is_a_slow_step(slow_offline):
     ru.arm(st, "restart")
     ru.install_offline(st, now=1.0)
     m = messages(slow_offline)
-    assert m[0] == "raye:mode:updates"
+    assert m[0] == "slate:mode:updates"
     # the restore point, the TPM and dpkg's own repair come before apt's
     # first number: the note says it can take a while
-    assert m[1] == "raye:slow-step"
+    assert m[1] == "slate:slow-step"
 
 
 def test_a_kernel_and_its_start_up_image_say_so_then_the_note_comes_back(slow_offline):
@@ -67,16 +67,16 @@ def test_a_kernel_and_its_start_up_image_say_so_then_the_note_comes_back(slow_of
     seq = [a for a in slow_offline["plymouth"]
            if a[0] == "--" or (a[0] == "display-message" and "slow" in a[1])]
     names = [a[1] if a[0] == "--" else a[1].split("=", 1)[1] for a in seq]
-    assert names == ["raye:slow-step", "linux-image-7.0.15-raye", "initramfs-tools",
-                     "raye:slow-step-done", "firefox:amd64"]
+    assert names == ["slate:slow-step", "linux-image-7.0.15-slate", "initramfs-tools",
+                     "slate:slow-step-done", "firefox:amd64"]
 
 
 @pytest.mark.parametrize("item,slow", [
-    ("initramfs-tools", True), ("linux-image-7.0.15-raye", True),
+    ("initramfs-tools", True), ("linux-image-7.0.15-slate", True),
     ("linux-headers-7.0.0-11-generic", True), ("nvidia-dkms-580", True), ("dkms", True),
-    ("grub-efi-amd64-signed", True), ("shim-signed", True), ("raye-system", True),
-    ("raye-kernel", True), ("firefox:amd64", False), ("libc6:amd64", False),
-    ("dpkg-exec", False), ("raye-settings", False)])
+    ("grub-efi-amd64-signed", True), ("shim-signed", True), ("slate-system", True),
+    ("slate-kernel", True), ("firefox:amd64", False), ("libc6:amd64", False),
+    ("dpkg-exec", False), ("slate-settings", False)])
 def test_which_steps_are_slow(item, slow):
     assert ru.slow_item(item) is slow
 
@@ -133,7 +133,7 @@ def test_a_console_that_cannot_be_written_never_stops_the_install(slow_offline, 
 def test_install_packages_hands_each_item_over(monkeypatch):
     monkeypatch.setattr(ru, "run", lambda cmd, timeout=0: (0, "", ""))
     lines = ["pmstatus:dpkg-exec:0.0000:Running dpkg",
-             "pmstatus:linux-image-7.0.15-raye:40.0:Configuring linux-image-7.0.15-raye",
+             "pmstatus:linux-image-7.0.15-slate:40.0:Configuring linux-image-7.0.15-slate",
              "pmstatus:initramfs-tools:90.0:Running post-installation trigger initramfs-tools",
              "pmstatus:firefox:amd64:95.0:Configuring firefox (amd64)"]
 
@@ -144,4 +144,4 @@ def test_install_packages_hands_each_item_over(monkeypatch):
     monkeypatch.setattr(ru, "run_with_status", fake_stream)
     items = []
     ok, _ = ru.install_packages(lambda p: None, on_item=items.append)
-    assert ok and items == ["dpkg-exec", "linux-image-7.0.15-raye", "initramfs-tools", "firefox:amd64"]
+    assert ok and items == ["dpkg-exec", "linux-image-7.0.15-slate", "initramfs-tools", "firefox:amd64"]

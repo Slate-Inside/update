@@ -1,11 +1,11 @@
-"""debian/raye-update.postinst: bring back a failed notify watch."""
+"""debian/slate-update.postinst: bring back a failed notify watch."""
 import os
 import socket
 import subprocess
 from pathlib import Path
 
 TOP = Path(__file__).resolve().parent.parent
-POSTINST = TOP / "debian/raye-update.postinst"
+POSTINST = TOP / "debian/slate-update.postinst"
 
 
 def run(tmp_path, *args, users=(("1000", "testr"),), socket_for=("1000",)):
@@ -25,16 +25,16 @@ def run(tmp_path, *args, users=(("1000", "testr"),), socket_for=("1000",)):
                       for uid, name in users)
     (bin_dir / "getent").write_text(f"#!/bin/sh\n{lines}\nexit 0\n")
     # its own record: the systemctl calls stay what the tests above compare
-    (bin_dir / "raye-update").write_text(f'#!/bin/sh\necho "$*" >> {tmp_path / "raye-calls"}\n')
+    (bin_dir / "slate-update").write_text(f'#!/bin/sh\necho "$*" >> {tmp_path / "slate-calls"}\n')
     (bin_dir / "systemd-run").write_text(f'#!/bin/sh\necho "$*" >> {tmp_path / "run-calls"}\n')
-    for tool in ("systemctl", "getent", "raye-update", "systemd-run"):
+    for tool in ("systemctl", "getent", "slate-update", "systemd-run"):
         (bin_dir / tool).chmod(0o755)
     script = tmp_path / "postinst"
     script.write_text(POSTINST.read_text().replace("#DEBHELPER#", ""))
     booted = tmp_path / "run-systemd-system"
     booted.mkdir()
-    env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", RAYE_USER_RUNTIME=str(runtime),
-               RAYE_SYSTEMD_RUN=str(booted), RAYE_UPDATE=str(bin_dir / "raye-update"))
+    env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", SLATE_USER_RUNTIME=str(runtime),
+               SLATE_SYSTEMD_RUN=str(booted), SLATE_UPDATE=str(bin_dir / "slate-update"))
     subprocess.run(["sh", str(script), *args], env=env, check=True, timeout=30)
     return calls.read_text().splitlines() if calls.exists() else []
 
@@ -44,9 +44,9 @@ def test_upgrade_restarts_the_watch_of_a_signed_in_user(tmp_path):
     assert calls == [
         "--system daemon-reload",
         "--user -M testr@ daemon-reload",
-        "--user -M testr@ reset-failed raye-update-notify.path raye-update-notify.service "
-        "raye-update-progress.path raye-update-progress.service",
-        "--user -M testr@ restart raye-update-notify.path raye-update-progress.path"]
+        "--user -M testr@ reset-failed slate-update-notify.path slate-update-notify.service "
+        "slate-update-progress.path slate-update-progress.service",
+        "--user -M testr@ restart slate-update-notify.path slate-update-progress.path"]
 
 
 def test_no_user_manager_no_call(tmp_path):
@@ -64,14 +64,14 @@ def test_only_on_configure(tmp_path):
     assert run(tmp_path, "abort-upgrade", "0.5~beta1") == []
 
 
-def test_upgrade_finishes_a_pc_an_older_raye_update_left_half_way(tmp_path):
+def test_upgrade_finishes_a_pc_an_older_slate_update_left_half_way(tmp_path):
     run(tmp_path, "configure", "1.0~beta1")
-    assert (tmp_path / "raye-calls").read_text().splitlines() == ["arm-if-split"]
+    assert (tmp_path / "slate-calls").read_text().splitlines() == ["arm-if-split"]
 
 
 def test_no_arm_if_split_outside_configure(tmp_path):
     run(tmp_path, "abort-upgrade", "1.0~beta1")
-    assert not (tmp_path / "raye-calls").exists()
+    assert not (tmp_path / "slate-calls").exists()
 
 
 def test_a_failing_arm_if_split_never_fails_the_install(tmp_path):
@@ -79,10 +79,10 @@ def test_a_failing_arm_if_split_never_fails_the_install(tmp_path):
     bin_dir.mkdir()
     script = tmp_path / "postinst2"
     script.write_text(POSTINST.read_text().replace("#DEBHELPER#", ""))
-    (bin_dir / "raye-update").write_text("#!/bin/sh\nexit 3\n")
-    (bin_dir / "raye-update").chmod(0o755)
-    env = dict(os.environ, RAYE_UPDATE=str(bin_dir / "raye-update"),
-               RAYE_USER_RUNTIME=str(tmp_path / "none"), RAYE_SYSTEMD_RUN=str(tmp_path / "none"))
+    (bin_dir / "slate-update").write_text("#!/bin/sh\nexit 3\n")
+    (bin_dir / "slate-update").chmod(0o755)
+    env = dict(os.environ, SLATE_UPDATE=str(bin_dir / "slate-update"),
+               SLATE_USER_RUNTIME=str(tmp_path / "none"), SLATE_SYSTEMD_RUN=str(tmp_path / "none"))
     assert subprocess.run(["sh", str(script), "configure"], env=env, timeout=30).returncode == 0
 
 
@@ -91,7 +91,7 @@ def test_upgrade_checks_again_once_the_install_in_use_ends(tmp_path):
     # install, which may hold the state while arm-if-split runs
     run(tmp_path, "configure", "1.0.1")
     calls = (tmp_path / "run-calls").read_text().splitlines()
-    assert len(calls) == 1 and "--on-active=90" in calls[0] and "raye-update.service" in calls[0]
+    assert len(calls) == 1 and "--on-active=90" in calls[0] and "slate-update.service" in calls[0]
 
 
 def test_no_later_check_outside_configure(tmp_path):

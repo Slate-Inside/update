@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The state file: schema version 2 (docs/state.md) and the old keys.
 
-The files in fixtures/state/ are the ones the Start menu (SH-1) and Raye
+The files in fixtures/state/ are the ones the Start menu (SH-1) and Slate
 Settings (ST-25) copy into their own tests: keep them valid."""
 import glob
 import json

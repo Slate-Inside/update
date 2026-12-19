@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The Raye archive's address and key: is what is installed coherent?
+"""The Slate archive's address and key: is what is installed coherent?
 
 The archive does not exist yet. It needs a signing key, which the owner makes
 and keeps, and somewhere to live -- both his decisions, neither of them taken
@@ -28,16 +28,16 @@ from conftest import ru
 
 SOURCE = """\
 Types: deb
-URIs: mirror+file:/etc/apt/mirrors/raye.list
+URIs: mirror+file:/etc/apt/mirrors/slate.list
 Suites: resolute
 Components: main
 Architectures: amd64
-Signed-By: /usr/share/keyrings/raye-archive-keyring.gpg
+Signed-By: /usr/share/keyrings/slate-archive-keyring.gpg
 """
 MIRRORS = """\
-# Where the Raye packages come from, tried in this order.
-https://dl.rayelinux.example/apt/\tpriority:1
-https://raye-linux.github.example/packages/\tpriority:2
+# Where the Slate packages come from, tried in this order.
+https://dl.slateos.example/apt/\tpriority:1
+https://slateos.github.example/packages/\tpriority:2
 """
 # Obviously synthetic, and that is the point: the archive's real signing
 # key does not exist yet, and a real-looking fingerprint sitting in a test
@@ -54,11 +54,11 @@ def archive(tmp_path):
     (etc / "mirrors").mkdir(parents=True)
     keys = tmp_path / "usr" / "share" / "keyrings"
     keys.mkdir(parents=True)
-    key = keys / "raye-archive-keyring.gpg"
+    key = keys / "slate-archive-keyring.gpg"
     key.write_bytes(b"\x99\x01\x0d" + b"not a real key, long enough to not be empty")
-    src = etc / "sources.list.d" / "raye.sources"
-    src.write_text(SOURCE.replace("/usr/share/keyrings/raye-archive-keyring.gpg", str(key)))
-    mir = etc / "mirrors" / "raye.list"
+    src = etc / "sources.list.d" / "slate.sources"
+    src.write_text(SOURCE.replace("/usr/share/keyrings/slate-archive-keyring.gpg", str(key)))
+    mir = etc / "mirrors" / "slate.list"
     mir.write_text(MIRRORS)
 
     def write(source=None, mirrors=None):
@@ -77,19 +77,19 @@ def archive(tmp_path):
 
 def test_the_address_and_the_key_are_read_from_what_is_installed(archive):
     cfg = archive()
-    assert cfg["uris"] == ["mirror+file:/etc/apt/mirrors/raye.list"]
+    assert cfg["uris"] == ["mirror+file:/etc/apt/mirrors/slate.list"]
     assert cfg["keyring"] == str(archive.key)
-    assert cfg["mirrors"] == ["https://dl.rayelinux.example/apt/",
-                              "https://raye-linux.github.example/packages/"]
+    assert cfg["mirrors"] == ["https://dl.slateos.example/apt/",
+                              "https://slateos.github.example/packages/"]
     assert ru.archive_problems(cfg) == []
 
 
 def test_a_deb822_field_is_read_whatever_the_spacing(archive):
     cfg = archive(source="Types:deb\n"
-                         "URIs:   mirror+file:/etc/apt/mirrors/raye.list\n"
+                         "URIs:   mirror+file:/etc/apt/mirrors/slate.list\n"
                          "Suites: resolute\n"
                          f"signed-by:\t{archive.key}\n")
-    assert cfg["uris"] == ["mirror+file:/etc/apt/mirrors/raye.list"]
+    assert cfg["uris"] == ["mirror+file:/etc/apt/mirrors/slate.list"]
     assert cfg["keyring"] == str(archive.key)
 
 
@@ -98,7 +98,7 @@ def test_a_deb822_field_is_read_whatever_the_spacing(archive):
 def test_an_address_with_no_key_is_refused(archive):
     """apt would fetch it and then refuse every index of it, for ever."""
     cfg = archive(source="Types: deb\n"
-                         "URIs: mirror+file:/etc/apt/mirrors/raye.list\n"
+                         "URIs: mirror+file:/etc/apt/mirrors/slate.list\n"
                          "Suites: resolute\nComponents: main\n")
     assert "no-key" in ru.archive_problems(cfg)
 
@@ -131,13 +131,13 @@ def test_a_mirror_that_is_not_https_is_refused(archive):
     Every scheme that is not https is refused, not only http: an unknown one
     passing in silence is the shape of every other hole found in this file.
     """
-    for bad in ("http://dl.rayelinux.example/apt/", "ftp://dl.rayelinux.example/apt/",
-                "https//dl.rayelinux.example/apt/", "dl.rayelinux.example/apt/",
+    for bad in ("http://dl.slateos.example/apt/", "ftp://dl.slateos.example/apt/",
+                "https//dl.slateos.example/apt/", "dl.slateos.example/apt/",
                 "file:///var/tmp/apt/"):
         cfg = archive(mirrors=f"{bad}\tpriority:1\n")
         assert "insecure-address" in ru.archive_problems(cfg), bad
     # and the two shapes that are legitimate stay legitimate
-    for ok in ("https://dl.rayelinux.com/apt/", "tor+https://dl.rayelinux.com/apt/"):
+    for ok in ("https://dl.slateos.invalid/apt/", "tor+https://dl.slateos.invalid/apt/"):
         cfg = archive(mirrors=f"{ok}\tpriority:1\n")
         assert "insecure-address" not in ru.archive_problems(cfg), ok
 
@@ -217,16 +217,16 @@ def test_the_two_release_gates_are_independent(archive, monkeypatch):
     monkeypatch.setattr(ru, "keyring_fingerprints", lambda p: [FPR])
     cfg = archive()                                   # .example mirrors
     assert ru.archive_problems(cfg, pinned=(FPR,), release=True) == ["provisional-address"]
-    real = archive(mirrors="https://dl.rayelinux.com/apt/\tpriority:1\n")
+    real = archive(mirrors="https://dl.slateos.invalid/apt/\tpriority:1\n")
     assert ru.archive_problems(real, pinned=(), release=True) == ["key-not-pinned"]
 
 
 def test_a_provisional_address_never_reaches_an_image(archive):
     """Any leftover stand-in address -- .example, .invalid, .localhost,
     localhost, a bare IP -- is a beta that silently updates from nowhere."""
-    for host in ("https://dl.rayelinux.example/apt/", "https://dl.raye.invalid/apt/",
+    for host in ("https://dl.slateos.example/apt/", "https://dl.slate.invalid/apt/",
                  "https://localhost/apt/", "https://127.0.0.1/apt/",
-                 "https://dl.raye.test/apt/", "https://dl.raye.localhost/apt/"):
+                 "https://dl.slate.test/apt/", "https://dl.slate.localhost/apt/"):
         cfg = archive(mirrors=f"{host}\tpriority:1\n")
         assert ru.archive_problems(cfg, release=True), f"{host} must not ship"
         assert "provisional-address" in ru.archive_problems(cfg, release=True), host
@@ -234,7 +234,7 @@ def test_a_provisional_address_never_reaches_an_image(archive):
 
 def test_a_real_address_passes_the_release_gate(archive, monkeypatch):
     monkeypatch.setattr(ru, "keyring_fingerprints", lambda p: [FPR])
-    cfg = archive(mirrors="https://dl.rayelinux.com/apt/\tpriority:1\n")
+    cfg = archive(mirrors="https://dl.slateos.invalid/apt/\tpriority:1\n")
     assert ru.archive_problems(cfg, pinned=(FPR,), release=True) == []
 
 
@@ -254,7 +254,7 @@ def test_the_pin_shipped_in_this_repository_is_either_empty_or_well_formed():
         assert ru.well_formed_fingerprint(f), f"ARCHIVE_FINGERPRINTS: {f!r}"
     # and the consequence, asserted whether it is empty or filled in
     cfg = {"source": ru.ARCHIVE_SOURCE, "exists": True, "uris": ["x"],
-           "keyring": "", "mirrors": ["https://dl.rayelinux.com/apt/"]}
+           "keyring": "", "mirrors": ["https://dl.slateos.invalid/apt/"]}
     assert "bad-fingerprint" not in ru.archive_problems(cfg, pinned=pin)
     assert "bad-fingerprint" in ru.archive_problems(cfg, pinned=tuple(pin) + ("oups",))
 
@@ -275,25 +275,25 @@ def test_every_problem_code_is_declared():
 
 @pytest.fixture
 def mode(monkeypatch):
-    """RAYE_RELEASE, set deliberately.
+    """SLATE_RELEASE, set deliberately.
 
     ⚠️ archive-check reads it from the environment, so a test that leaves it
     to whatever the runner happens to export changes its verdict with the
-    runner. Caught by running the suite under `raye-tests --release` with
-    RAYE_RELEASE=1 exported: two tests here went red, and neither the tool
+    runner. Caught by running the suite under `slate-tests --release` with
+    SLATE_RELEASE=1 exported: two tests here went red, and neither the tool
     nor the tests were wrong -- the tests were simply not saying which mode
     they meant.
     """
     def pick(release):
         if release:
-            monkeypatch.setenv("RAYE_RELEASE", "1")
+            monkeypatch.setenv("SLATE_RELEASE", "1")
         else:
-            monkeypatch.delenv("RAYE_RELEASE", raising=False)
+            monkeypatch.delenv("SLATE_RELEASE", raising=False)
     return pick
 
 
 def run_check(archive, extra=()):
-    return ru.main(["raye-update", "archive-check", "--source", archive.source_path,
+    return ru.main(["slate-update", "archive-check", "--source", archive.source_path,
                     "--mirrors", archive.mirrors_path, *extra])
 
 
@@ -339,7 +339,7 @@ def test_archive_check_needs_no_root(archive, monkeypatch, mode):
 def test_archive_check_refuses_an_argument_it_does_not_know(archive, mode):
     mode(False)
     assert run_check(archive, ["--trust-me"]) == 2
-    assert ru.main(["raye-update", "archive-check", "--source"]) == 2
+    assert ru.main(["slate-update", "archive-check", "--source"]) == 2
 
 
 def test_the_keyring_reader_really_reads_a_keyring(tmp_path):
@@ -459,14 +459,14 @@ def test_the_package_build_runs_every_test_file_in_this_folder():
 # --- the terminal wrapper --------------------------------------------------
 
 def test_the_wrapper_does_not_ask_for_a_password_to_READ(tmp_path):
-    """src/raye-update sends everything but a couple of commands through
+    """src/slate-update sends everything but a couple of commands through
     pkexec. archive-check only reads /etc, and a check that asks for a
     password is a check nobody runs -- so it must go straight through, like
     status. Run for real: the wrapper is shell, and a shell `case` with the
     right word in the wrong branch reads perfectly and does the opposite.
     """
     here = os.path.dirname(os.path.abspath(__file__))
-    wrapper = os.path.join(here, "..", "src", "raye-update")
+    wrapper = os.path.join(here, "..", "src", "slate-update")
     # a stand-in libexec that reports its arguments, and a pkexec that is a
     # failure if it is ever reached
     fake = tmp_path / "libexec"
@@ -481,7 +481,7 @@ def test_the_wrapper_does_not_ask_for_a_password_to_READ(tmp_path):
     # is under test rather than who happens to be running the tests
     (bin_ / "id").write_text("#!/bin/sh\necho 1000\n")
     (bin_ / "id").chmod(0o755)
-    env = dict(os.environ, RAYE_UPDATE_LIBEXEC=str(fake),
+    env = dict(os.environ, SLATE_UPDATE_LIBEXEC=str(fake),
                PATH=f"{bin_}:{os.environ.get('PATH', '')}")
     for command, expected in (("status", "direct"), ("archive-check", "direct"),
                               ("pause", "pkexec"), ("arm", "pkexec")):
@@ -529,7 +529,7 @@ def test_a_keyring_holding_TWO_keys_gives_both(tmp_path):
     assert got == want, f"{got!r} != {want!r}"
     # and the pin matches whichever of the two it names
     cfg = {"source": "x", "exists": True, "uris": ["mirror+file:/x"],
-           "keyring": str(ring), "mirrors": ["https://dl.rayelinux.com/apt/"]}
+           "keyring": str(ring), "mirrors": ["https://dl.slateos.invalid/apt/"]}
     for one in want:
         assert ru.archive_problems(cfg, pinned=(one,)) == [], f"{one} must match"
     assert "wrong-key" in ru.archive_problems(

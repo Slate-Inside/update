@@ -6,7 +6,7 @@ import pytest
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, os.path.join(HERE, "..", "src"))
-import raye_update as ru  # noqa: E402
+import slate_update as ru  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures")
 
@@ -15,9 +15,9 @@ FIXTURES = os.path.join(HERE, "fixtures")
 def quiet_check(monkeypatch, tmp_path):
     """apt-get update goes through run() in the tests, like every other apt call."""
     monkeypatch.setattr(ru, "CHECK_PROGRESS", False)
-    # the machine running the tests may have a Raye kernel of its own
-    monkeypatch.setattr(ru, "FOLLOW_RAYE_KERNEL", False)
-    # dpkg's repair, Raye Update first and the version jump each ask apt
+    # the machine running the tests may have a Slate kernel of its own
+    monkeypatch.setattr(ru, "FOLLOW_SLATE_KERNEL", False)
+    # dpkg's repair, Slate Update first and the version jump each ask apt
     # more questions: on in tests/test_selfheal.py only
     monkeypatch.setattr(ru, "HEAL", False)
     monkeypatch.setattr(ru, "SELF_FIRST", False)
@@ -55,7 +55,7 @@ def paths(tmp_path, monkeypatch):
     monkeypatch.setattr(ru, "OFFLINE_LINK", p["link"])
     monkeypatch.setattr(ru, "OFFLINE_TARGET", p["target"])
     monkeypatch.setattr(ru, "GAME_FLAG", p["game"])
-    monkeypatch.setattr(ru, "GAME_SESSIONS", str(tmp_path / "user" / "*" / "raye-game-mode" / "active"))
+    monkeypatch.setattr(ru, "GAME_SESSIONS", str(tmp_path / "user" / "*" / "slate-game-mode" / "active"))
     monkeypatch.setattr(ru, "FIRMWARE_CACHE", str(tmp_path / "firmware"))
     # never the machine's own apt cache
     monkeypatch.setattr(ru, "ARCHIVES", str(tmp_path / "archives"))

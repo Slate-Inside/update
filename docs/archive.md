@@ -1,7 +1,7 @@
-# The Raye archive: what is left to wire, and where
+# The Slate archive: what is left to wire, and where
 
-Raye's own packages - `raye-store`, `raye-settings`, the theme - are
-updated from Raye's own apt archive. **That archive is not published yet.**
+Slate's own packages - `slate-store`, `slate-settings`, the theme - are
+updated from Slate's own apt archive. **That archive is not published yet.**
 It needs a signing key, which the owner makes and keeps, and somewhere to
 live. Both are his decisions, and neither is taken in this repository.
 
@@ -11,23 +11,23 @@ the wiring is one line and one file, and the tests say whether it worked.
 ## Measured, 2026-11-06
 
 ```
-dl.rayelinux.com                       does not resolve
-raye-linux.github.io/packages          404
+dl.slateos.invalid                       does not resolve
+slate-inside.github.io/packages          404
 ```
 
 So every beta tester is on the path where the archive cannot be read. That
 is the normal state for the whole beta, and it must stay quiet: the Ubuntu
-security updates still arrive, the Raye archive is named in `brokenSources`
+security updates still arrive, the Slate archive is named in `brokenSources`
 with `problem: missing`, and `checkedEverything` is `false` so nobody is
-told they are up to date when their Raye updates were never looked at.
+told they are up to date when their Slate updates were never looked at.
 
 ## The three places a value goes
 
 | What | Where | Owner |
 |---|---|---|
-| the addresses | `iso/packages/raye-base/release/apt/raye-mirrors.list` | the owner |
-| the signing key | `iso/packages/raye-base/keyring/raye-archive-keyring.gpg` | the owner |
-| the key's **fingerprint** | `ARCHIVE_FINGERPRINTS` in `src/raye_update.py` | this repository |
+| the addresses | `iso/packages/slate-base/release/apt/slate-mirrors.list` | the owner |
+| the signing key | `iso/packages/slate-base/keyring/slate-archive-keyring.gpg` | the owner |
+| the key's **fingerprint** | `ARCHIVE_FINGERPRINTS` in `src/slate_update.py` | this repository |
 
 Only the third one lives here, and it is **empty on purpose**:
 
@@ -44,7 +44,7 @@ so release mode refuses it - see below.
 1. The owner creates the key and keeps the private half **off every
    machine of the lab**. Nothing here ever needs the private half.
 2. Its public half replaces
-   `iso/packages/raye-base/keyring/raye-archive-keyring.gpg`.
+   `iso/packages/slate-base/keyring/slate-archive-keyring.gpg`.
 3. Its fingerprint goes on the one line above:
 
    ```python
@@ -56,11 +56,11 @@ so release mode refuses it - see below.
    and a pin that notices half a swap is not a pin. `archive-check` then
    refuses any keyring that does not carry it.
 4. The real addresses replace the mirror list.
-5. `raye-update archive-check` must answer `"problems": []` **in release
+5. `slate-update archive-check` must answer `"problems": []` **in release
    mode**:
 
    ```sh
-   RAYE_RELEASE=1 raye-update archive-check
+   SLATE_RELEASE=1 slate-update archive-check
    ```
 
 A tuple is deliberate: `ARCHIVE_FINGERPRINTS = "EA73…"` - a bare string - 
@@ -69,13 +69,13 @@ anything but a tuple.
 
 ## What `archive-check` answers
 
-It reads `/etc/apt/sources.list.d/raye.sources` and the mirror list, and
+It reads `/etc/apt/sources.list.d/slate.sources` and the mirror list, and
 needs no root - a check that asks for a password is a check nobody runs.
 Exit 0 when the configuration hangs together, 1 when it does not.
 
 | `problems` | What is wrong |
 |---|---|
-| `no-source` | no Raye source is installed at all |
+| `no-source` | no Slate source is installed at all |
 | `no-address` | a key, and nothing to fetch with it |
 | `insecure-address` | a mirror on plain `http://`. A signature makes that survivable, not acceptable: these packages become root on the machine |
 | `provisional-address` | a stand-in host (`.example`, `.invalid`, `.test`, `.local`, `localhost`, a bare IP). A beta that updates from one of these updates from nowhere |
@@ -111,7 +111,7 @@ E: The repository '…' is not signed.
 ```
 
 exit 100, and nothing else. The archive is then skipped for ever, every
-Raye fix with it, and the only trace is one quiet line next to updates that
+Slate fix with it, and the only trace is one quiet line next to updates that
 look complete. `archive-check` exists so that the question is asked on
 purpose instead of being answered by accident.
 

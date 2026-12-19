@@ -1,20 +1,20 @@
-raye-update (1.0.13) resolute; urgency=high
+slate-update (1.0.13) resolute; urgency=high
 
-  * Raye 2.5: app updates belong to the Store. Raye Update lists and
+  * Slate 2.5: app updates belong to the Store. Slate Update lists and
     installs system packages only: a package from a maker's own repository
     (ChatGPT, TeamViewer...) or a .deb the Store installs (its extras.json)
-    is left out of the list, held back in every apt run of Raye Update, and
+    is left out of the list, held back in every apt run of Slate Update, and
     handed to the Store in state.json ("storeApps"). An app already queued
-    by an older version is taken out cleanly. Firefox, Raye's browser from
+    by an older version is taken out cleanly. Firefox, Slate's browser from
     Mozilla's repository, stays a system update.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Thu, 17 Dec 2026 05:10:00 +0000
 
-raye-update (1.0.12) resolute; urgency=high
+slate-update (1.0.12) resolute; urgency=high
 
-  * Raye 2.5: Raye Update installing its own new version no longer kills
-    itself. The new package's preinst stopped raye-update.service, the very
-    unit that ran apt: apt and dpkg died half way, Raye Update was left
+  * Slate 2.5: Slate Update installing its own new version no longer kills
+    itself. The new package's preinst stopped slate-update.service, the very
+    unit that ran apt: apt and dpkg died half way, Slate Update was left
     half-installed and every next run died the same way, showing "An
     earlier update was interrupted and couldn't be repaired yet" (or stayed
     on "Checking for updates…"). PCs in that state repair themselves with
@@ -23,9 +23,9 @@ raye-update (1.0.12) resolute; urgency=high
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Thu, 17 Dec 2026 02:55:00 +0000
 
-raye-update (1.0.11) resolute; urgency=high
+slate-update (1.0.11) resolute; urgency=high
 
-  * Raye 2.5: another install under way (the Store's daily update, an
+  * Slate 2.5: another install under way (the Store's daily update, an
     install in use, apt in a terminal) is no longer taken for an update
     cut short. 1.0.9 and 1.0.10 tried to "repair" it, could not get dpkg's
     lock and stopped on "An earlier update was interrupted and couldn't be
@@ -42,26 +42,26 @@ raye-update (1.0.11) resolute; urgency=high
     ("Your PC will update when it restarts" after every restart). A PC
     already in that state is freed at its next look.
   * Each run writes a short report anyone can copy into a bug report
-    (/var/lib/raye-update/diagnostic.txt, or `raye-update diagnostic`). It
+    (/var/lib/slate-update/diagnostic.txt, or `slate-update diagnostic`). It
     stays on the PC: nothing is sent anywhere.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Thu, 17 Dec 2026 02:30:00 +0000
 
-raye-update (1.0.10) resolute; urgency=high
+slate-update (1.0.10) resolute; urgency=high
 
-  * Raye 2.1: on a PC with the Raye kernel, NVIDIA's DKMS package is
-    replaced by Raye's prebuilt NVIDIA modules for the same driver. DKMS
-    cannot build the driver for the Raye kernel (built with Clang), which
+  * Slate 2.1: on a PC with the Slate kernel, NVIDIA's DKMS package is
+    replaced by Slate's prebuilt NVIDIA modules for the same driver. DKMS
+    cannot build the driver for the Slate kernel (built with Clang), which
     failed every update with "Bad return status for module build" and left
-    nvidia-dkms half configured. Only when Raye has the modules for that
+    nvidia-dkms half configured. Only when Slate has the modules for that
     driver and nothing else would be removed.
-  * When a repair cannot finish, a newer Raye Update still installs and the
+  * When a repair cannot finish, a newer Slate Update still installs and the
     run starts again on its code, so a broken package can never keep back
     the fix for it.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Wed, 16 Dec 2026 12:45:40 +0000
 
-raye-update (1.0.9) resolute; urgency=high
+slate-update (1.0.9) resolute; urgency=high
 
   * An update cut short (a power cut, or a time limit on a slow hard disk)
     is repaired before anything else: dpkg finishes what it started and
@@ -71,7 +71,7 @@ raye-update (1.0.9) resolute; urgency=high
   * No more time limits on installs and repairs: on an old hard disk, a
     big update (1.0 to 2.0) took longer than two hours and was killed half
     way, which left the PC unable to update.
-  * Raye Update installs its own update first and carries on with the new
+  * Slate Update installs its own update first and carries on with the new
     code, so a bug in it can never keep back its own fix.
   * A version jump takes the packages that replace older ones (dist-upgrade)
     when that removes no protected package and nothing a person installed.
@@ -89,9 +89,9 @@ raye-update (1.0.9) resolute; urgency=high
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Tue, 15 Dec 2026 02:31:07 +0000
 
-raye-update (1.0.8) resolute; urgency=medium
+slate-update (1.0.8) resolute; urgency=medium
 
-  * Updates wait for the end of a game again. Raye Update runs for the whole
+  * Updates wait for the end of a game again. Slate Update runs for the whole
     PC and could not see a game started in someone's session, so it could
     download and install updates, or restart outside active hours, in the
     middle of a game. It now sees Game mode on in any session.
@@ -102,7 +102,7 @@ raye-update (1.0.8) resolute; urgency=medium
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Thu, 10 Dec 2026 23:30:00 +0000
 
-raye-update (1.0.7) resolute; urgency=medium
+slate-update (1.0.7) resolute; urgency=medium
 
   * Notify when system and app updates are waiting to download (battery or
     metered network) with an Open Settings button, and when background live
@@ -110,21 +110,21 @@ raye-update (1.0.7) resolute; urgency=medium
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Mon, 07 Dec 2026 15:12:00 +0000
 
-raye-update (1.0.5) resolute; urgency=medium
+slate-update (1.0.5) resolute; urgency=medium
 
-  * Raye Insider: Dev now also gets Beta and Public Beta updates, and Beta gets
+  * Slate Insider: Dev now also gets Beta and Public Beta updates, and Beta gets
     Public Beta updates (each channel used to read only its own suite).
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Fri, 04 Dec 2026 12:48:54 +0000
 
-raye-update (1.0.4) resolute; urgency=medium
+slate-update (1.0.4) resolute; urgency=medium
 
-  * The Secure Boot code at start-up now shows on a Raye screen instead of
+  * The Secure Boot code at start-up now shows on a Slate screen instead of
     plain text.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Thu, 03 Dec 2026 18:13:17 +0000
 
-raye-update (1.0.3) resolute; urgency=high
+slate-update (1.0.3) resolute; urgency=high
 
   * A desktop PC no longer waits "until your PC is plugged in": the battery
     of a wireless mouse, keyboard, headset or controller does not count,
@@ -132,56 +132,56 @@ raye-update (1.0.3) resolute; urgency=high
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Sat, 28 Nov 2026 10:14:24 +0000
 
-raye-update (1.0.2) resolute; urgency=high
+slate-update (1.0.2) resolute; urgency=high
 
-  * A release known to break a PC (raye-shell 1.0.1, the taskbar with
+  * A release known to break a PC (slate-shell 1.0.1, the taskbar with
     several screens) does not wait for a click: once its fix is downloaded,
     the update is set to install and the PC restarts on its own a few
     minutes later, before anyone signs in.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Fri, 27 Nov 2026 05:17:42 +0000
 
-raye-update (1.0~rc3) resolute; urgency=medium
+slate-update (1.0~rc3) resolute; urgency=medium
 
-  * After the update to Raye Linux 1.0, the next start switches to the Raye
+  * After the update to SlateOS 1.0, the next start switches to the Slate
     kernel. With Secure Boot on, it shows a six-digit code and the steps for
     the blue screen before restarting.
   * If nobody is at the PC, the start goes on as usual and the switch is
     offered again at the next start (three times at most).
-  * Right after the key is enrolled, the PC restarts once more into the Raye
+  * Right after the key is enrolled, the PC restarts once more into the Slate
     kernel by itself.
-  * Raye Update can move your PC between the Stable, Public Beta, Beta and
-    Dev update channels (raye-update channel).
+  * Slate Update can move your PC between the Stable, Public Beta, Beta and
+    Dev update channels (slate-update channel).
   * Going back to Stable never downgrades anything: newer versions stay
     until Stable catches up.
   * Restart now while updates install in use now restarts as soon as they
     are done, instead of doing nothing.
   * A restart or shutdown waits 5 minutes at most for updates that install
     in use.
-  * Raye Update speaks Spanish, German, Brazilian Portuguese and Italian at
-    start-up, at the Raye kernel step and in its notification, which now
+  * Slate Update speaks Spanish, German, Brazilian Portuguese and Italian at
+    start-up, at the Slate kernel step and in its notification, which now
     follows the display language.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Thu, 26 Nov 2026 03:00:00 +0000
 
-raye-update (1.0~beta2.1) resolute; urgency=medium
+slate-update (1.0~beta2.1) resolute; urgency=medium
 
-  * Qsynth goes from PCs where an update brought it with Raye Synth (it is
+  * Qsynth goes from PCs where an update brought it with Slate Synth (it is
     only a suggestion of fluidsynth, and its window fails on JACK). A copy a
     person installed stays.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Sat, 21 Nov 2026 12:00:00 +0000
 
-raye-update (1.0~beta2) resolute; urgency=medium
+slate-update (1.0~beta2) resolute; urgency=medium
 
-  * PCs on the Raye kernel get its new versions with the other updates;
+  * PCs on the Slate kernel get its new versions with the other updates;
     older kernels are removed, the newest two kept.
   * An update always ends on the newest version: a version that came out
     after the check, during the download, or while the update waited for
     the next start replaces the one that was waiting, and an older file is
     never installed in its place. The lists are read again right before an
     install, before a restart, and as the PC shuts down.
-  * Raye's packages built together still wait together when only part of
+  * Slate's packages built together still wait together when only part of
     their newest version could be downloaded, also at start-up.
   * An update waiting for the restart is set again as the PC stops when
     PackageKit took it away after a look at the lists: it installs instead
@@ -200,9 +200,9 @@ raye-update (1.0~beta2) resolute; urgency=medium
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Thu, 19 Nov 2026 19:00:00 +0000
 
-raye-update (1.0~beta1.1) resolute; urgency=high
+slate-update (1.0~beta1.1) resolute; urgency=high
 
-  * Raye's packages that are built together now update together: an
+  * Slate's packages that are built together now update together: an
     install while the PC is in use no longer takes part of them and leaves
     the rest for the restart. On the way from 0.5 to 1.0 Beta it took the
     new desktop without its system package, and after a plain restart the
@@ -212,50 +212,50 @@ raye-update (1.0~beta1.1) resolute; urgency=high
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Fri, 20 Nov 2026 00:30:00 +0000
 
-raye-update (1.0~beta1) resolute; urgency=medium
+slate-update (1.0~beta1) resolute; urgency=medium
 
   * Updates Ubuntu hands out in phases (Plasma point releases) come in once
     everyone gets them, in one set, instead of a few packages a day.
   * A file that fails to download or turns up missing no longer stops the
     other updates or shows an error: it is tried again at the next check.
-  * Raye Update says how far the check got, the download speed and time
+  * Slate Update says how far the check got, the download speed and time
     left, and where each update is while they install.
-  * The GRUB theme, the Raye account and the admin prompt update without a
+  * The GRUB theme, the Slate account and the admin prompt update without a
     restart.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Thu, 19 Nov 2026 06:00:00 +0000
 
-raye-update (0.5.9~beta1) resolute; urgency=medium
+slate-update (0.5.9~beta1) resolute; urgency=medium
 
-  * Settings closed for its own update now opens again on the Raye Update
+  * Settings closed for its own update now opens again on the Slate Update
     page, not on the home page.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Mon, 16 Nov 2026 20:07:24 +0000
 
-raye-update (0.5.8~beta1) resolute; urgency=medium
+slate-update (0.5.8~beta1) resolute; urgency=medium
 
   * Updates that waited for the charger install as soon as it is plugged
     in, without a manual check.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Mon, 16 Nov 2026 13:06:42 +0000
 
-raye-update (0.5.7~beta1) resolute; urgency=medium
+slate-update (0.5.7~beta1) resolute; urgency=medium
 
-  * After updates install in use, the open Raye apps that were updated
+  * After updates install in use, the open Slate apps that were updated
     (File Explorer, Settings, Store, Task Manager) close and open again,
     so the new version works at once. Apps where people write are never
     closed.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Mon, 16 Nov 2026 00:23:45 +0000
 
-raye-update (0.5.6~beta1) resolute; urgency=medium
+slate-update (0.5.6~beta1) resolute; urgency=medium
 
   * Downloaded packages are deleted once they are installed. Updates that
     still wait for a restart keep theirs until then.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Sun, 15 Nov 2026 00:29:17 +0000
 
-raye-update (0.5.2~beta1) resolute; urgency=medium
+slate-update (0.5.2~beta1) resolute; urgency=medium
 
   * "Preparing updates" shows as soon as a restart that installs updates
     begins, instead of "Restarting".
@@ -268,7 +268,7 @@ raye-update (0.5.2~beta1) resolute; urgency=medium
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Fri, 13 Nov 2026 20:46:35 +0000
 
-raye-update (0.5~beta1) resolute; urgency=medium
+slate-update (0.5~beta1) resolute; urgency=medium
 
   * Tell about a restart again when the same packages come in newer
     versions.
@@ -278,7 +278,7 @@ raye-update (0.5~beta1) resolute; urgency=medium
   * A failed install in use waits for the restart instead of retrying
     every 6 hours.
   * Install now on a low battery says why it waits.
-  * raye-shell, raye-style, raye-polkit-agent and the Plasma, KWin and
+  * slate-shell, slate-style, slate-polkit-agent and the Plasma, KWin and
     Qt libraries wait for the restart; packages are classified by source
     too.
   * Each simulation and install in use gets its own apt pins file.
@@ -287,7 +287,7 @@ raye-update (0.5~beta1) resolute; urgency=medium
   * Clear "Installing updates" when the install in use is killed.
   * The notification says "Restart now to install", since only that
     button installs the updates.
-  * The 0.3 update removes WineHQ's packages once raye-wine is in, and
+  * The 0.3 update removes WineHQ's packages once slate-wine is in, and
     nothing else.
   * The restart notice no longer gets lost when the install writes its
     state many times in a row.
@@ -298,7 +298,7 @@ raye-update (0.5~beta1) resolute; urgency=medium
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Thu, 12 Nov 2026 20:42:05 +0000
 
-raye-update (0.3~beta1) resolute; urgency=medium
+slate-update (0.3~beta1) resolute; urgency=medium
 
   * Updates that need no restart install right away, while you work.
     Only the kernel, drivers, firmware and the desktop itself wait for a
@@ -315,20 +315,20 @@ raye-update (0.3~beta1) resolute; urgency=medium
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Wed, 11 Nov 2026 13:00:18 +0000
 
-raye-update (0.2~beta1) resolute; urgency=medium
+slate-update (0.2~beta1) resolute; urgency=medium
 
   * Updates installed at restart need one restart, not two, unless the
     kernel or the boot chain changed.
   * The update screen keeps the system language.
-  * Updating raye-update itself no longer stops the install it is part of.
+  * Updating slate-update itself no longer stops the install it is part of.
   * Notices say "1 update" and "4 updates", not "update(s)", in both
     languages.
-  * A Raye archive that is not published yet no longer throws away Ubuntu's
+  * A Slate archive that is not published yet no longer throws away Ubuntu's
     updates.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Sun, 08 Nov 2026 11:07:43 +0000
 
-raye-update (0.1~dev3) resolute; urgency=medium
+slate-update (0.1~dev3) resolute; urgency=medium
 
   * A place updates come from that cannot be read no longer stops the
     others. Measured on apt 3.0.3: a name that does not resolve is a
@@ -343,15 +343,15 @@ raye-update (0.1~dev3) resolute; urgency=medium
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Wed, 04 Nov 2026 09:40:00 -0500
 
-raye-update (0.1~dev2) resolute; urgency=medium
+slate-update (0.1~dev2) resolute; urgency=medium
 
-  * raye-update pause N (1 to 5 weeks) and resume: nothing is checked or
+  * slate-update pause N (1 to 5 weeks) and resume: nothing is checked or
     downloaded meanwhile; security fixes keep coming through
     unattended-upgrades. Allowed for the people who run the computer.
 
  -- techoraye <190692880+techoraye@users.noreply.github.com>  Thu, 29 Oct 2026 02:20:00 -0400
 
-raye-update (0.1~dev1) resolute; urgency=medium
+slate-update (0.1~dev1) resolute; urgency=medium
 
   * First version: background check and download, install on restart,
     notification when ready.

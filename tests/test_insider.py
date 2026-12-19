@@ -1,35 +1,35 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Raye Insider: the update channel is one apt source that Raye Update owns.
+"""Slate Insider: the update channel is one apt source that Slate Update owns.
 
-Stable is the archive's own suite (raye.sources) and no file of ours; every
+Stable is the archive's own suite (slate.sources) and no file of ours; every
 other channel adds Insider suites from the same archive, mirrors, and key.
 """
 import os
 
 import pytest
 
-import raye_update as ru
+import slate_update as ru
 
 SOURCE = """\
 Types: deb
-URIs: mirror+file:/etc/apt/mirrors/raye.list
+URIs: mirror+file:/etc/apt/mirrors/slate.list
 Suites: resolute
 Components: main
 Architectures: amd64
-Signed-By: /usr/share/keyrings/raye-archive-keyring.gpg
+Signed-By: /usr/share/keyrings/slate-archive-keyring.gpg
 """
 
 
 @pytest.fixture
 def insider(tmp_path, monkeypatch):
-    src = tmp_path / "raye.sources"
+    src = tmp_path / "slate.sources"
     src.write_text(SOURCE)
-    out = tmp_path / "sources.list.d" / "raye-insider.sources"
+    out = tmp_path / "sources.list.d" / "slate-insider.sources"
     out.parent.mkdir()
     monkeypatch.setattr(ru, "ARCHIVE_SOURCE", str(src))
     monkeypatch.setattr(ru, "INSIDER_SOURCE", str(out))
-    monkeypatch.delenv("RAYE_INSIDER_URIS", raising=False)
-    monkeypatch.delenv("RAYE_INSIDER_KEYRING", raising=False)
+    monkeypatch.delenv("SLATE_INSIDER_URIS", raising=False)
+    monkeypatch.delenv("SLATE_INSIDER_KEYRING", raising=False)
     return out
 
 
@@ -56,8 +56,8 @@ def test_a_channel_adds_its_suites_with_the_archives_mirrors_and_key(insider, ch
     assert ru.set_channel(channel) == "stable"
     f = fields(insider)
     assert f["suites"] == suites
-    assert f["uris"] == "mirror+file:/etc/apt/mirrors/raye.list"
-    assert f["signed-by"] == "/usr/share/keyrings/raye-archive-keyring.gpg"
+    assert f["uris"] == "mirror+file:/etc/apt/mirrors/slate.list"
+    assert f["signed-by"] == "/usr/share/keyrings/slate-archive-keyring.gpg"
     assert f["components"] == "main"
     assert oct(os.stat(insider).st_mode & 0o777) == "0o644"
     assert ru.current_channel() == channel
@@ -137,21 +137,21 @@ def test_no_channel_without_the_archive_source(insider, tmp_path, monkeypatch):
 def test_a_test_tree_may_stand_in_for_the_mirrors(insider, tmp_path, monkeypatch):
     key = tmp_path / "test.gpg"
     key.write_bytes(b"\x99")
-    monkeypatch.setenv("RAYE_INSIDER_URIS", "file:/var/tmp/insider-tree")
-    monkeypatch.setenv("RAYE_INSIDER_KEYRING", str(key))
+    monkeypatch.setenv("SLATE_INSIDER_URIS", "file:/var/tmp/insider-tree")
+    monkeypatch.setenv("SLATE_INSIDER_KEYRING", str(key))
     ru.set_channel("dev")
     f = fields(insider)
     assert f["uris"] == "file:/var/tmp/insider-tree"
     assert f["signed-by"] == str(key)
 
 
-@pytest.mark.parametrize("uri", ["http://dl.rayelinux.com/apt/", "ftp://x/", "file:rel",
+@pytest.mark.parametrize("uri", ["http://dl.slateos.invalid/apt/", "ftp://x/", "file:rel",
                                  "https://a b/", "https://x/\nSuites: y"])
 def test_a_test_tree_must_be_https_or_a_local_folder(insider, tmp_path, monkeypatch, uri):
     key = tmp_path / "test.gpg"
     key.write_bytes(b"\x99")
-    monkeypatch.setenv("RAYE_INSIDER_URIS", uri)
-    monkeypatch.setenv("RAYE_INSIDER_KEYRING", str(key))
+    monkeypatch.setenv("SLATE_INSIDER_URIS", uri)
+    monkeypatch.setenv("SLATE_INSIDER_KEYRING", str(key))
     with pytest.raises(ru.InsiderError):
         ru.set_channel("dev")
     assert not insider.exists()
@@ -159,7 +159,7 @@ def test_a_test_tree_must_be_https_or_a_local_folder(insider, tmp_path, monkeypa
 
 def test_channel_status_is_json_for_the_settings_page(insider, capsys):
     ru.set_channel("public-beta")
-    assert ru.main(["raye-update", "channel"]) == 0
+    assert ru.main(["slate-update", "channel"]) == 0
     import json
     out = json.loads(capsys.readouterr().out)
     assert out["channel"] == "public-beta"
@@ -169,7 +169,7 @@ def test_channel_status_is_json_for_the_settings_page(insider, capsys):
 
 def test_setting_a_channel_needs_root(insider, monkeypatch, capsys):
     monkeypatch.setattr(os, "geteuid", lambda: 1000)
-    assert ru.main(["raye-update", "channel", "set", "beta"]) == 1
+    assert ru.main(["slate-update", "channel", "set", "beta"]) == 1
     assert not insider.exists()
 
 
@@ -178,9 +178,9 @@ def test_set_then_checks_for_updates_and_says_what_stays(insider, monkeypatch, c
     started = []
     monkeypatch.setattr(ru, "run", lambda cmd, timeout=3600: (started.append(cmd), (0, "", ""))[1])
     monkeypatch.setattr(ru, "CHECK_ASKED", str(insider.parent / "asked"))
-    assert ru.main(["raye-update", "channel", "set", "dev"]) == 0
-    assert ["systemctl", "start", "--no-block", "raye-update.service"] in started
-    assert ru.main(["raye-update", "channel", "set", "stable"]) == 0
+    assert ru.main(["slate-update", "channel", "set", "dev"]) == 0
+    assert ["systemctl", "start", "--no-block", "slate-update.service"] in started
+    assert ru.main(["slate-update", "channel", "set", "stable"]) == 0
     out = capsys.readouterr().out
     # leaving never downgrades: the newer packages stay until Stable catches up
     assert "until Stable" in out
@@ -189,20 +189,20 @@ def test_set_then_checks_for_updates_and_says_what_stays(insider, monkeypatch, c
 
 def test_set_with_a_bad_channel_says_how(insider, monkeypatch, capsys):
     monkeypatch.setattr(os, "geteuid", lambda: 0)
-    assert ru.main(["raye-update", "channel", "set", "nightly"]) == 2
-    assert ru.main(["raye-update", "channel", "set"]) == 2
+    assert ru.main(["slate-update", "channel", "set", "nightly"]) == 2
+    assert ru.main(["slate-update", "channel", "set"]) == 2
 
 
 def test_the_wrapper_reads_the_channel_without_a_password(tmp_path):
-    """src/raye-update: `channel` goes straight through, `channel set` through pkexec."""
+    """src/slate-update: `channel` goes straight through, `channel set` through pkexec."""
     import subprocess
-    wrapper = os.path.join(os.path.dirname(__file__), "..", "src", "raye-update")
+    wrapper = os.path.join(os.path.dirname(__file__), "..", "src", "slate-update")
     log = tmp_path / "log"
     for name in ("pkexec", "libexec"):
         f = tmp_path / name
         f.write_text(f'#!/bin/sh\necho "{name} $*" >> {log}\n')
         f.chmod(0o755)
-    env = {**os.environ, "RAYE_UPDATE_LIBEXEC": str(tmp_path / "libexec"),
+    env = {**os.environ, "SLATE_UPDATE_LIBEXEC": str(tmp_path / "libexec"),
            "PATH": f"{tmp_path}:{os.environ['PATH']}"}
     subprocess.run([wrapper, "channel"], env=env, check=True)
     subprocess.run([wrapper, "channel", "status"], env=env, check=True)

@@ -1,12 +1,12 @@
 [Unit]
 Description=Look for system updates and download them
-Documentation=https://github.com/Raye-Linux/update
+Documentation=https://github.com/Slate-Inside/update
 Wants=network-online.target
 After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/libexec/raye-update auto
+ExecStart=/usr/libexec/slate-update auto
 # never in the way of what you are doing
 Nice=10
 IOSchedulingClass=idle

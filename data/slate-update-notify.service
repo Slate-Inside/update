@@ -11,7 +11,7 @@ StartLimitIntervalSec=0
 # start job left waiting makes systemd refuse to end the session (Log out
 # did nothing while the notice was up)
 Type=exec
-ExecStart=/usr/libexec/raye-update-notify
+ExecStart=/usr/libexec/slate-update-notify
 
 [Install]
 WantedBy=graphical-session.target

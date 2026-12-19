@@ -1,8 +1,8 @@
 [Unit]
 Description=Install updates
-Documentation=https://github.com/Raye-Linux/update
+Documentation=https://github.com/Slate-Inside/update
 # systemd offline updates: runs only when /system-update points at
-# /var/lib/raye-update/offline (raye-update arm), before anyone signs in
+# /var/lib/slate-update/offline (slate-update arm), before anyone signs in
 DefaultDependencies=no
 Requires=sysinit.target dbus.socket
 Wants=local-fs.target
@@ -16,7 +16,7 @@ FailureAction=reboot
 
 [Service]
 Type=oneshot
-ExecStart=/usr/libexec/raye-update install-offline
+ExecStart=/usr/libexec/slate-update install-offline
 # Plymouth shows the progress; apt's text goes to the journal only
 StandardInput=null
 StandardOutput=journal

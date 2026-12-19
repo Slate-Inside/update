@@ -1,8 +1,8 @@
-# Raye Update: the state file and the ways in
+# Slate Update: the state file and the ways in
 
-`/var/lib/raye-update/state.json` is the one place where Raye Update says
+`/var/lib/slate-update/state.json` is the one place where Slate Update says
 what it is doing. Root writes it (always by replacing the whole file), and
-everyone can read it. The Start menu, the logout screen, Raye Settings and
+everyone can read it. The Start menu, the logout screen, Slate Settings and
 the notifier read it; none of them writes it.
 
 Readers watch the folder, not only the file: the file is replaced on every
@@ -45,7 +45,7 @@ write, so a watch on the old file stops firing.
   "bytesPerSecond": 0,
   "secondsLeft": 0,
   "brokenSources": [
-    {"uri": "mirror+file:/etc/apt/mirrors/raye.list", "problem": "offline"}
+    {"uri": "mirror+file:/etc/apt/mirrors/slate.list", "problem": "offline"}
   ]
 }
 ```
@@ -59,7 +59,7 @@ cannot be read or parsed means "idle, nothing known".
 | `version` | int | 2 | schema version |
 | `phase` | string | `idle` | see the phases below |
 | `waitReason` | string | `""` | while `phase` is `waiting`: `game`, `metered`, `battery` or `busy` (another install holds the package lock). With `phase` `ready`: why the updates that need no restart did not install in use yet (`battery` after Install now on a low battery) |
-| `pending` | list | `[]` | updates found, one object per package: `name`, `from` (empty for a new package), `to`, `origin`, `kind` (`kernel`, `driver`, `security`, `app`, `system`), `restart` (see below). `raye-kernel` only points at a kernel and is `system`. While updates install in use, the ones of that run also carry `state`: `queued`, `installing`, `installed` or `failed`; the key is gone once the run ends |
+| `pending` | list | `[]` | updates found, one object per package: `name`, `from` (empty for a new package), `to`, `origin`, `kind` (`kernel`, `driver`, `security`, `app`, `system`), `restart` (see below). `slate-kernel` only points at a kernel and is `system`. While updates install in use, the ones of that run also carry `state`: `queued`, `installing`, `installed` or `failed`; the key is gone once the run ends |
 | `count` | int | 0 | number of pending packages |
 | `downloadedBytes` | int | 0 | bytes downloaded so far in this set |
 | `totalBytes` | int | 0 | bytes this set needs to download (0 when everything is already downloaded). Known from the check on, before the download starts |
@@ -72,7 +72,7 @@ cannot be read or parsed means "idle, nothing known".
 | `lastCheck` | number | 0 | last successful check |
 | `lastInstall` | object or null | null | `time`, `count` (packages), `firmware` (devices), `ok`; after an install in use that failed, also `restartSet`: the `readyId` of what it left. That set is not tried in use again, it waits for the restart. After an install in use, `packages`: the names it installed, so a reader can still show them as done once they left `pending` |
 | `kernelChange` | bool | false | the pending set changes the kernel |
-| `firmware` | list | `[]` | firmware updates from fwupd: `device`, `deviceId`, `from`, `to`, `summary`, `size`, and `sha256`, `location` of the cabinet (kept in `/var/cache/raye-update/firmware/<sha256>.cab` once downloaded), `needsPower` (fwupd wants the charger plugged in; missing means false). A device that already runs `to` or newer is not listed. Firmware always installs at the next start-up |
+| `firmware` | list | `[]` | firmware updates from fwupd: `device`, `deviceId`, `from`, `to`, `summary`, `size`, and `sha256`, `location` of the cabinet (kept in `/var/cache/slate-update/firmware/<sha256>.cab` once downloaded), `needsPower` (fwupd wants the charger plugged in; missing means false). A device that already runs `to` or newer is not listed. Firmware always installs at the next start-up |
 | `error` | object or null | null | `{"code": ..., "detail": ...}`; `detail` is the tail of the tool output, for a "Details" expander only, never as the message |
 | `installAttempts` | int | 0 | boots that started the install of the armed set; reset after it ends |
 | `installPercent` | int | 0 | 0–100 while updates install in use (`phase` `installing`, `armed` null) |
@@ -94,13 +94,13 @@ modules, the boot loaders, drivers whose module is loaded (NVIDIA, DKMS),
 microcode and linux-firmware; libc6 (running programs load its NSS modules
 later, old and new would mix), systemd and udev, and D-Bus (a session cannot
 outlive its bus); and the desktop itself: Qt 6, KDE Frameworks, Plasma,
-KWin, SDDM, Mesa, and raye-theme, raye-shell, raye-style and
-raye-polkit-agent. They load plugins and QML long after they started, so
+KWin, SDDM, Mesa, and slate-theme, slate-shell, slate-style and
+slate-polkit-agent. They load plugins and QML long after they started, so
 new files under a running shell crash it or draw a mix. Besides the names,
 anything built from one of those source packages (`OFFLINE_SOURCES`, read
 with `apt-cache show`) waits too, so a library Plasma splits out later is
-covered without being listed. Everything else installs in use: apps, Raye
-Settings, Store and the other Raye apps, libraries the session has no
+covered without being listed. Everything else installs in use: apps, Slate
+Settings, Store and the other Slate apps, libraries the session has no
 reason to reload.
 
 The split is decided by apt, not guessed: every update that needs a
@@ -110,26 +110,26 @@ one of the pinned ones is held back by apt, so it waits for the restart
 too. When the pins do not hold, or apt would remove something, everything
 waits for the restart.
 
-Checked one by one for 0.6: a GRUB theme (`grub-theme-raye`) is only read at
-the next start, and Raye's own QML modules (`qml6-module-org-raye-account`,
-`qml6-module-org-raye-setup`) are loaded by apps, never by the shell, so
+Checked one by one for 0.6: a GRUB theme (`grub-theme-slate`) is only read at
+the next start, and Slate's own QML modules (`qml6-module-org-slate-account`,
+`qml6-module-org-slate-setup`) are loaded by apps, never by the shell, so
 they install in use (Settings is closed and opened again when its account
-module changed). The admin prompt (`raye-polkit-agent`) and the account
-service (`raye-account`) install in use too, and their user service is
+module changed). The admin prompt (`slate-polkit-agent`) and the account
+service (`slate-account`) install in use too, and their user service is
 started again in each session right after (`try-restart`, so only where it
 runs). A password prompt open at that very moment closes; the action that
 asked for it can be started again. The theme, the shell and the style stay on the list: the shell and
 KWin load their QML, effects and decoration long after they started.
 
-`raye-update-live@auto.service` installs them after a download, judged as
+`slate-update-live@auto.service` installs them after a download, judged as
 the download is (not in a game, not on a low battery, not on a metered
-network); the Install button starts `raye-update-live@now.service`, which
+network); the Install button starts `slate-update-live@now.service`, which
 only waits for a low battery. Both take a pair of restore points, like the
 install at start-up. If dpkg fails, what is left waits for the restart:
 `lastInstall.restartSet` remembers it, and that set is not tried in use
 again. On a low battery Install now does nothing and says so in
 `waitReason`. When the unit stops without writing its end (killed),
-`raye-update live-ended` sets `phase` back to `ready`.
+`slate-update live-ended` sets `phase` back to `ready`.
 
 ### Updates apt holds back
 
@@ -140,12 +140,12 @@ Nothing apt holds back is an error, and none of it is offered: it is not in
   first, a little more each day, and draws each source package on its own,
   so a Plasma point release would reach a PC a few packages at a time over
   a week, with two versions of the desktop mixed in between. Every apt run
-  of Raye Update passes `APT::Get::Never-Include-Phased-Updates=true`: a
+  of Slate Update passes `APT::Get::Never-Include-Phased-Updates=true`: a
   phased update waits until Ubuntu gives it to everyone, then comes in with
   the rest of its release, in one set. Security updates are never phased.
 - **Kept back.** An update whose new version needs a newer build of a
-  package Raye rebuilds and pins (Plasma, see `raye-pins.pref`) is kept back
-  by `apt-get upgrade` until Raye publishes that build. Same for a package a
+  package Slate rebuilds and pins (Plasma, see `slate-pins.pref`) is kept back
+  by `apt-get upgrade` until Slate publishes that build. Same for a package a
   person put on hold (`apt-mark hold`).
 - **Files that did not download.** A mirror still syncing answers 404 for a
   file its lists already name, and the archive keeps only the newest update,
@@ -168,15 +168,15 @@ Nothing apt holds back is an error, and none of it is offered: it is not in
     less than 5 minutes old), and what came out since is downloaded first;
   - when a download meets a file the archive replaced (a 404), once;
   - while a set waits for the next start: at each check of the timer, right
-    before a restart Raye Update starts (`arm --now`, `restart-due`), and as
-    the PC stops (`raye-update-catch-up.service`, before the network goes),
+    before a restart Slate Update starts (`arm --now`, `restart-due`), and as
+    the PC stops (`slate-update-catch-up.service`, before the network goes),
     with a short time limit;
   - never at start-up: there is no network there.
   When the lists could not be read, the download installs (it is the newest
   the PC knows). When a newer version could not be downloaded, that package
-  waits for the next round, and a Raye source of which only part of the
+  waits for the next round, and a Slate source of which only part of the
   newest version is downloaded waits whole, at start-up too. One exception:
-  a Raye source an older Raye Update installed in part (0.5 to 1.0 Beta) is
+  a Slate source an older Slate Update installed in part (0.5 to 1.0 Beta) is
   finished first with what is downloaded, the sign-in screen depends on it.
   `tests/test_always_latest.py` checks it against the real apt.
 
@@ -213,14 +213,14 @@ final wording, these are the plain ones):
 
 `brokenSources` is not an error. One repository being unreadable must never
 stop the others: apt keeps and uses the indexes it does have, so Ubuntu's
-security updates still come through while Raye's own archive is down. So a
+security updates still come through while Slate's own archive is down. So a
 non-empty `brokenSources` comes **with** a normal `phase` and a fresh
 `lastCheck`, and the updates in `pending` are real and installable.
 
 A reader shows the updates as usual, and adds one quiet line next to them - 
 never a blocking dialog, never instead of the updates:
 
-**And it must not say "You're up to date".** With the Raye archive
+**And it must not say "You're up to date".** With the Slate archive
 unreadable and Ubuntu having nothing to offer, `phase` is `idle` and `count`
 is 0 - byte for byte what a PC that really is up to date looks like. Saying
 "up to date" there turns a statement about what we managed to see into a
@@ -248,7 +248,7 @@ whose PC reached nothing at all that they were up to date.
 
 Only `uri` is written, never a friendly name: the words for a repository
 belong to the reader, not to this file. `uri` is the URI apt is configured
-with (`mirror+file:/etc/apt/mirrors/raye.list` for Raye's own archive, not
+with (`mirror+file:/etc/apt/mirrors/slate.list` for Slate's own archive, not
 the mirror apt happened to pick behind it).
 
 apt 3.0.3 has **five** ways of saying "I refused this repository", and
@@ -271,7 +271,7 @@ cannot slip in - see `tests/test_sources.py#REPO_MESSAGES`.
 
 ### Keys of version 1, still written
 
-Until every reader has moved to version 2 (Raye Settings' update page and
+Until every reader has moved to version 2 (Slate Settings' update page and
 the notifier), the file also carries the old keys, computed from the new
 ones. They will be removed in a later version; do not use them in new code.
 
@@ -288,15 +288,15 @@ ones. They will be removed in a later version; do not use them in new code.
 ## The ways in
 
 Everything that changes the state goes through
-`/usr/libexec/raye-update`, run as root. From a session, call it through
-`pkexec`: the polkit action `org.raye.update` lets the administrators of
+`/usr/libexec/slate-update`, run as root. From a session, call it through
+`pkexec`: the polkit action `org.slate.update` lets the administrators of
 the computer do it without a password while they sit at it, and asks
 for an administrator's password otherwise.
 
 | Command | Who calls it | What it does |
 |---|---|---|
 | `status` | anyone, no root | prints the state |
-| `archive-check` | anyone, no root; the image build with `RAYE_RELEASE=1` | says whether the Raye archive's address and key hang together - [docs/archive.md](archive.md) |
+| `archive-check` | anyone, no root; the image build with `SLATE_RELEASE=1` | says whether the Slate archive's address and key hang together - [docs/archive.md](archive.md) |
 | `arm --then restart` | Start menu, logout screen, Settings, notifier | arms the downloaded set; it installs at the next start-up, then the PC restarts |
 | `arm --then shutdown` | same | same, then the PC turns off |
 | `arm --then restart --at TIME` | notifier "Pick a time", Settings | arms and restarts at TIME (within 7 days) |
@@ -305,13 +305,13 @@ for an administrator's password otherwise.
 | `pause N` / `resume` | Settings | pause for N weeks (1 to 5), end a pause |
 | `active-hours START END` | Settings | sets `activeHours` (hours 0–23, 18 hours at most) |
 | `auto-restart on\|off` | Settings | sets `autoRestart` |
-| `auto`, `check` | the timer, `raye-update.service` | check (and download) |
-| `restart-due` | `raye-update-restart.timer` | restarts when a picked time is reached, or outside active hours when `autoRestart` is on |
-| `install-offline` | `raye-update-install.service` at start-up | installs the armed set |
-| `install-now` | Settings "Install" (through pkexec) | starts `raye-update-live@now.service` |
-| `check-now` | Settings "Check for updates" (through pkexec) | starts `raye-update.service` |
-| `install-live auto\|now` | `raye-update-live@.service` | installs in use what needs no restart |
-| `catch-up --stopping` | `raye-update-catch-up.service` as the PC stops | brings the armed set to the newest version; nothing unless the PC is stopping |
+| `auto`, `check` | the timer, `slate-update.service` | check (and download) |
+| `restart-due` | `slate-update-restart.timer` | restarts when a picked time is reached, or outside active hours when `autoRestart` is on |
+| `install-offline` | `slate-update-install.service` at start-up | installs the armed set |
+| `install-now` | Settings "Install" (through pkexec) | starts `slate-update-live@now.service` |
+| `check-now` | Settings "Check for updates" (through pkexec) | starts `slate-update.service` |
+| `install-live auto\|now` | `slate-update-live@.service` | installs in use what needs no restart |
+| `catch-up --stopping` | `slate-update-catch-up.service` as the PC stops | brings the armed set to the newest version; nothing unless the PC is stopping |
 
 `arm` only arms; it does not restart. A session then asks Plasma to
 restart (so apps get to save their work): after `arm --then shutdown` the
@@ -319,20 +319,20 @@ session **restarts** too, the install runs at start-up, and the PC turns
 off at the end. `arm` exits with 3 when nothing is downloaded, and with 4
 when another tool already armed an install at start-up.
 
-`raye-update` (in `/usr/bin`) is the same program for a terminal: it
+`slate-update` (in `/usr/bin`) is the same program for a terminal: it
 runs the root commands through `pkexec`.
 
 ## The install at start-up
 
-`arm` points `/system-update` at `/var/lib/raye-update/offline`, so the
+`arm` points `/system-update` at `/var/lib/slate-update/offline`, so the
 next boot goes to `system-update.target` and runs
-`raye-update-install.service` (systemd's offline updates). The service:
+`slate-update-install.service` (systemd's offline updates). The service:
 
 1. tells Plymouth `change-mode --updates`, and reports
    `system-update --progress=N` while dpkg runs; when firmware follows,
    apt counts for 0–90 % and firmware for 90–100 % in
    `change-mode --firmware-upgrade`;
-2. sends `display-message --text=raye:finishing-updates` when an earlier
+2. sends `display-message --text=slate:finishing-updates` when an earlier
    install was cut (power loss) and is being finished; the theme turns it
    into "Finishing updates";
 3. never prints apt's text: everything goes to the journal;
@@ -343,22 +343,22 @@ next boot goes to `system-update.target` and runs
    is no network at start-up) with `fwupdmgr local-install`; a cabinet
    that is missing or does not match its checksum is skipped, the TPM is
    not touched for it, and the error says `firmware-failed`. It runs
-   `raye-tpm prepare-firmware` first and skips the firmware when that
+   `slate-tpm prepare-firmware` first and skips the firmware when that
    fails (the disk would ask for its password otherwise);
 6. writes `lastInstall`, clears the set and restarts or turns the PC off.
 
 ## Taskbar progress
 
-While `phase` is `downloading`, the user unit `raye-update-progress`
+While `phase` is `downloading`, the user unit `slate-update-progress`
 (started by a path unit on the state file) sends the Unity launcher entry
-signal for `application://org.raye.settings.desktop` with `progress`
+signal for `application://org.slate.settings.desktop` with `progress`
 = `downloadedBytes / totalBytes`, and hides it when the download ends.
 
-`storeApps` (list, default `[]`, added in 1.0.13): the app updates Raye
+`storeApps` (list, default `[]`, added in 1.0.13): the app updates Slate
 Update leaves to the Store, one object per package: `name`, `from`, `to`,
 `origin`. An app is a package from a maker's own repository (kind `app`,
 Firefox from Mozilla's repository excepted) or a package the Store installs
-from its `extras.json`. Raye Update never lists, downloads or installs them
+from its `extras.json`. Slate Update never lists, downloads or installs them
 (they are held at their installed version in its apt runs); the Store shows
 them and installs them itself.
 
@@ -366,10 +366,10 @@ them and installs them itself.
 
 - `/run/reboot-required` and `/run/reboot-required.pkgs` (Ubuntu's own
   files, gone at the next start): packages that take effect at a restart
-  were installed while the PC runs, by any tool. Raye Update writes them
+  were installed while the PC runs, by any tool. Slate Update writes them
   after each dpkg run (apt's `DPkg::Post-Invoke`) and before each look;
   Settings then shows "Restart", the notifier says "Restart to finish
   updating".
-- `/var/lib/raye-update/diagnostic.txt`: a short report written after each
-  run, readable by anyone, to copy into a bug report (`raye-update
+- `/var/lib/slate-update/diagnostic.txt`: a short report written after each
+  run, readable by anyone, to copy into a bug report (`slate-update
   diagnostic` prints it). It never leaves the PC.

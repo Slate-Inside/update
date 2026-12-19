@@ -16,12 +16,12 @@ def test_an_install_in_use_that_took_everything_leaves_nothing_armed(apt, no_too
     st.phase = "installing"
     ru.save(st)
     with ru.live_lock():
-        assert ru.main(["raye-update", "arm", "--then", "restart", "--now"]) == 0
+        assert ru.main(["slate-update", "arm", "--then", "restart", "--now"]) == 0
     # the install in use took the whole set
     st = ru.load()
     st.pending, st.count, st.firmware, st.readyId = [], 0, [], ""
     ru.save(st)
-    ru.main(["raye-update", "live-ended"])
+    ru.main(["slate-update", "live-ended"])
     after = ru.load()
     assert after.armed is None and after.phase == "idle"
     assert not os.path.lexists(paths["link"]) and not os.path.exists(paths["target"])
@@ -41,7 +41,7 @@ def test_a_pc_already_stuck_armed_on_nothing_is_freed_at_its_next_run(paths, mon
 
 
 def test_an_armed_set_with_something_left_stays_armed(paths, monkeypatch):
-    p = {"name": "raye-shell", "from": "1.0.17", "to": "1.0.18", "origin": "Raye:2.0/resolute-dev",
+    p = {"name": "slate-shell", "from": "1.0.17", "to": "1.0.18", "origin": "Slate:2.0/resolute-dev",
          "kind": "system", "restart": True}
     st = ru.State(phase="armed", armed={"then": "restart", "at": 0}, pending=[p], count=1, readyId="k")
     ru.save(st)
@@ -51,7 +51,7 @@ def test_an_armed_set_with_something_left_stays_armed(paths, monkeypatch):
 
 
 def test_refresh_that_finds_nothing_left_disarms(paths, monkeypatch):
-    p = {"name": "raye-shell", "from": "1.0.17", "to": "1.0.18", "origin": "Raye:2.0/resolute-dev",
+    p = {"name": "slate-shell", "from": "1.0.17", "to": "1.0.18", "origin": "Slate:2.0/resolute-dev",
          "kind": "system", "restart": True}
     st = ru.State(phase="armed", armed={"then": "restart", "at": 0}, pending=[p], count=1, readyId="k")
     ru.save(st)
@@ -60,7 +60,7 @@ def test_refresh_that_finds_nothing_left_disarms(paths, monkeypatch):
         s.pending, s.count, s.readyId, s.phase = [], 0, "", "idle"
         return s
     monkeypatch.setattr(ru, "check", nothing)
-    monkeypatch.setattr(ru, "split_raye_sources", lambda pending, installed=None: set())
+    monkeypatch.setattr(ru, "split_slate_sources", lambda pending, installed=None: set())
     ru.refresh_armed(ru.load(), 1000)
     after = ru.load()
     assert after.armed is None and after.phase == "idle"

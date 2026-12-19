@@ -3,32 +3,32 @@
 	dh $@
 
 override_dh_auto_install:
-	install -Dm755 src/raye_update.py debian/raye-update/usr/libexec/raye-update
+	install -Dm755 src/slate_update.py debian/slate-update/usr/libexec/slate-update
 
 override_dh_auto_test:
 	python3 -m pytest -q tests
 
 override_dh_installsystemd:
-	dh_installsystemd --name=raye-update raye-update.timer
-	# never stopped by an upgrade: Raye Update installs its own new version
+	dh_installsystemd --name=slate-update slate-update.timer
+	# never stopped by an upgrade: Slate Update installs its own new version
 	# from inside this unit, and the stop in the new preinst killed that
 	# apt half way, every run again (1.0.9 to 1.0.11)
-	dh_installsystemd --name=raye-update --no-enable --no-start --no-stop-on-upgrade raye-update.service
-	dh_installsystemd --name=raye-update-restart raye-update-restart.timer
-	dh_installsystemd --name=raye-update-restart --no-enable --no-start raye-update-restart.service
-	dh_installsystemd --name=raye-update-shutdown-screen --no-start raye-update-shutdown-screen.service
+	dh_installsystemd --name=slate-update --no-enable --no-start --no-stop-on-upgrade slate-update.service
+	dh_installsystemd --name=slate-update-restart slate-update-restart.timer
+	dh_installsystemd --name=slate-update-restart --no-enable --no-start slate-update-restart.service
+	dh_installsystemd --name=slate-update-shutdown-screen --no-start slate-update-shutdown-screen.service
 	# started at install so its ExecStop runs at the next shutdown; never
 	# stopped or restarted by an upgrade (catch-up --stopping does nothing
 	# then anyway)
-	dh_installsystemd --name=raye-update-catch-up --no-stop-on-upgrade --no-restart-after-upgrade raye-update-catch-up.service
+	dh_installsystemd --name=slate-update-catch-up --no-stop-on-upgrade --no-restart-after-upgrade slate-update-catch-up.service
 	# runs only at start-up in system-update.target, never started by hand
 	# and never stopped by an upgrade of this package: that would kill the
 	# install it is part of
-	dh_installsystemd --name=raye-update-install --no-start --no-stop-on-upgrade raye-update-install.service
+	dh_installsystemd --name=slate-update-install --no-start --no-stop-on-upgrade slate-update-install.service
 	# at start-up only, before the sign-in screen; never started by the
 	# upgrade itself (it would restart the PC in the middle of it)
-	dh_installsystemd --name=raye-update-kernel-switch --no-start --no-stop-on-upgrade raye-update-kernel-switch.service
+	dh_installsystemd --name=slate-update-kernel-switch --no-start --no-stop-on-upgrade slate-update-kernel-switch.service
 
 override_dh_installsystemduser:
-	dh_installsystemduser --name=raye-update-notify
-	dh_installsystemduser --name=raye-update-progress raye-update-progress.path
+	dh_installsystemduser --name=slate-update-notify
+	dh_installsystemduser --name=slate-update-progress slate-update-progress.path

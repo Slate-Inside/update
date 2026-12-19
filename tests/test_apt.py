@@ -248,7 +248,7 @@ def test_auto_checks_then_downloads(paths, monkeypatch, machine):
     monkeypatch.setattr(ru.os, "geteuid", lambda: 0)
     monkeypatch.setattr(ru, "run", FakeTools().run)
     monkeypatch.setattr(ru, "run_with_status", lambda cmd, cb: (0, ""))
-    assert ru.main(["raye-update", "auto"]) == 0
+    assert ru.main(["slate-update", "auto"]) == 0
     st = ru.load()
     assert st.phase == "ready" and st.count == 7
     assert ru.validate(ru.to_json(st)) == []
@@ -261,7 +261,7 @@ def test_auto_downloads_again_what_the_cache_lost(paths, monkeypatch, machine):
     ru.save(ru.State(phase="ready", readyId=ru.ready_key(pending, []), needsRestart=True))
     runs = []
     monkeypatch.setattr(ru, "run_with_status", lambda cmd, cb: runs.append(cmd) or (0, ""))
-    assert ru.main(["raye-update", "auto"]) == 0
+    assert ru.main(["slate-update", "auto"]) == 0
     assert len(runs) == 1 and ru.load().phase == "ready"
 
 
@@ -269,7 +269,7 @@ def test_check_command_never_downloads(paths, monkeypatch, machine):
     monkeypatch.setattr(ru.os, "geteuid", lambda: 0)
     monkeypatch.setattr(ru, "run", FakeTools().run)
     monkeypatch.setattr(ru, "run_with_status", lambda *a: (_ for _ in ()).throw(AssertionError()))
-    assert ru.main(["raye-update", "check"]) == 0
+    assert ru.main(["slate-update", "check"]) == 0
     assert ru.load().count == 7
 
 

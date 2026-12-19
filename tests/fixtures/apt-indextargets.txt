@@ -18,12 +18,12 @@ Created-By: Packages
 Identifier: Packages
 Repo-URI: http://security.ubuntu.com/ubuntu/
 
-Filename: /var/lib/apt/lists/_etc_apt_mirrors_raye.list_dists_resolute_main_binary-amd64_Packages
+Filename: /var/lib/apt/lists/_etc_apt_mirrors_slate.list_dists_resolute_main_binary-amd64_Packages
 Created-By: Packages
 Identifier: Packages
-Repo-URI: mirror+file:/etc/apt/mirrors/raye.list/
+Repo-URI: mirror+file:/etc/apt/mirrors/slate.list/
 
-Filename: /var/lib/apt/lists/_etc_apt_mirrors_raye.list_dists_resolute_main_i18n_Translation-en
+Filename: /var/lib/apt/lists/_etc_apt_mirrors_slate.list_dists_resolute_main_i18n_Translation-en
 Created-By: Translations
 Identifier: Translations
-Repo-URI: mirror+file:/etc/apt/mirrors/raye.list/
+Repo-URI: mirror+file:/etc/apt/mirrors/slate.list/
