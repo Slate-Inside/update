@@ -137,7 +137,7 @@ def test_a_mirror_that_is_not_https_is_refused(archive):
         cfg = archive(mirrors=f"{bad}\tpriority:1\n")
         assert "insecure-address" in ru.archive_problems(cfg), bad
     # and the two shapes that are legitimate stay legitimate
-    for ok in ("https://dl.slateos.invalid/apt/", "tor+https://dl.slateos.invalid/apt/"):
+    for ok in ("https://dl.slateinside.com/apt/", "tor+https://dl.slateinside.com/apt/"):
         cfg = archive(mirrors=f"{ok}\tpriority:1\n")
         assert "insecure-address" not in ru.archive_problems(cfg), ok
 
@@ -217,7 +217,7 @@ def test_the_two_release_gates_are_independent(archive, monkeypatch):
     monkeypatch.setattr(ru, "keyring_fingerprints", lambda p: [FPR])
     cfg = archive()                                   # .example mirrors
     assert ru.archive_problems(cfg, pinned=(FPR,), release=True) == ["provisional-address"]
-    real = archive(mirrors="https://dl.slateos.invalid/apt/\tpriority:1\n")
+    real = archive(mirrors="https://dl.slateinside.com/apt/\tpriority:1\n")
     assert ru.archive_problems(real, pinned=(), release=True) == ["key-not-pinned"]
 
 
@@ -234,7 +234,7 @@ def test_a_provisional_address_never_reaches_an_image(archive):
 
 def test_a_real_address_passes_the_release_gate(archive, monkeypatch):
     monkeypatch.setattr(ru, "keyring_fingerprints", lambda p: [FPR])
-    cfg = archive(mirrors="https://dl.slateos.invalid/apt/\tpriority:1\n")
+    cfg = archive(mirrors="https://dl.slateinside.com/apt/\tpriority:1\n")
     assert ru.archive_problems(cfg, pinned=(FPR,), release=True) == []
 
 
@@ -254,7 +254,7 @@ def test_the_pin_shipped_in_this_repository_is_either_empty_or_well_formed():
         assert ru.well_formed_fingerprint(f), f"ARCHIVE_FINGERPRINTS: {f!r}"
     # and the consequence, asserted whether it is empty or filled in
     cfg = {"source": ru.ARCHIVE_SOURCE, "exists": True, "uris": ["x"],
-           "keyring": "", "mirrors": ["https://dl.slateos.invalid/apt/"]}
+           "keyring": "", "mirrors": ["https://dl.slateinside.com/apt/"]}
     assert "bad-fingerprint" not in ru.archive_problems(cfg, pinned=pin)
     assert "bad-fingerprint" in ru.archive_problems(cfg, pinned=tuple(pin) + ("oups",))
 
@@ -529,7 +529,7 @@ def test_a_keyring_holding_TWO_keys_gives_both(tmp_path):
     assert got == want, f"{got!r} != {want!r}"
     # and the pin matches whichever of the two it names
     cfg = {"source": "x", "exists": True, "uris": ["mirror+file:/x"],
-           "keyring": str(ring), "mirrors": ["https://dl.slateos.invalid/apt/"]}
+           "keyring": str(ring), "mirrors": ["https://dl.slateinside.com/apt/"]}
     for one in want:
         assert ru.archive_problems(cfg, pinned=(one,)) == [], f"{one} must match"
     assert "wrong-key" in ru.archive_problems(

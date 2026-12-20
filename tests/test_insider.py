@@ -145,7 +145,7 @@ def test_a_test_tree_may_stand_in_for_the_mirrors(insider, tmp_path, monkeypatch
     assert f["signed-by"] == str(key)
 
 
-@pytest.mark.parametrize("uri", ["http://dl.slateos.invalid/apt/", "ftp://x/", "file:rel",
+@pytest.mark.parametrize("uri", ["http://dl.slateinside.com/apt/", "ftp://x/", "file:rel",
                                  "https://a b/", "https://x/\nSuites: y"])
 def test_a_test_tree_must_be_https_or_a_local_folder(insider, tmp_path, monkeypatch, uri):
     key = tmp_path / "test.gpg"

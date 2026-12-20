@@ -11,7 +11,7 @@ the wiring is one line and one file, and the tests say whether it worked.
 ## Measured, 2026-11-06
 
 ```
-dl.slateos.invalid                       does not resolve
+dl.slateinside.com                       does not resolve
 slate-inside.github.io/packages          404
 ```
 

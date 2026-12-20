@@ -50,7 +50,7 @@ def test_a_failed_mirror_is_named_by_the_uri_apt_was_CONFIGURED_with():
     """The trap that would have made all of this quietly useless.
 
     With mirror+file:, apt prints TWO different URIs for the same failure:
-      Err:2 https://dl.slateos.invalid/apt ...   <- the mirror it picked
+      Err:2 https://dl.slateinside.com/apt ...   <- the mirror it picked
       W: Failed to fetch mirror+file:/etc/apt/mirrors/slate.list/dists/...
     Only the second is a configured repository. Reading the Err: lines would
     never have matched anything, and the broken list would always be empty.
@@ -104,14 +104,14 @@ def test_a_repository_whose_name_merely_starts_the_same_is_not_blamed():
     configured list: when it is, picking the longest match hides the missing
     boundary and the test proves nothing (it did, until this was measured).
     """
-    configured = ["http://dl.slateos.invalid/apt"]
-    text = ("W: Failed to fetch http://dl.slateos.invalid/apt-testing/dists/resolute/InRelease"
-            "  Could not resolve 'dl.slateos.invalid'\n")
+    configured = ["http://dl.slateinside.com/apt"]
+    text = ("W: Failed to fetch http://dl.slateinside.com/apt-testing/dists/resolute/InRelease"
+            "  Could not resolve 'dl.slateinside.com'\n")
     assert ru.parse_failed_sources(text, configured) == []
     # and when both are configured, the failure goes to the right one
-    both = ["http://dl.slateos.invalid/apt", "http://dl.slateos.invalid/apt-testing"]
+    both = ["http://dl.slateinside.com/apt", "http://dl.slateinside.com/apt-testing"]
     assert ru.parse_failed_sources(text, both) == \
-        [{"uri": "http://dl.slateos.invalid/apt-testing", "problem": "offline"}]
+        [{"uri": "http://dl.slateinside.com/apt-testing", "problem": "offline"}]
 
 
 def test_a_problem_apt_words_in_a_way_we_do_not_know():
@@ -431,7 +431,7 @@ def test_apt_has_not_grown_a_sixth_repository_message():
 
 
 def test_an_unpublished_archive_is_named_and_does_not_stop_ubuntu(monkeypatch):
-    """THE path every beta tester walks: dl.slateos.invalid does not resolve and
+    """THE path every beta tester walks: dl.slateinside.com does not resolve and
     the GitHub mirror answers 404, so apt has no Release file at all.
 
     Measured on 2026-11-06: apt exits 100 and prints neither "Failed to fetch"
@@ -486,7 +486,7 @@ def test_a_repository_failure_is_never_classified_unknown():
     the owner reads. "Something went wrong" says nothing; the servers not
     answering is what happened."""
     for tail in REPO_MESSAGES:
-        text = f"E: The repository 'https://dl.slateos.invalid/apt resolute Release' {tail}\n"
+        text = f"E: The repository 'https://dl.slateinside.com/apt resolute Release' {tail}\n"
         assert ru.classify_error(text) == "server", f"{tail!r} must not be a mystery"
 
 

@@ -5,11 +5,11 @@
 Get:1 http://archive.ubuntu.com/ubuntu resolute InRelease [1219 B]
 Get:2 file:/etc/apt/mirrors/slate.list Mirrorlist [79 B]
 Get:4 http://archive.ubuntu.com/ubuntu resolute/main amd64 Packages [454 B]
-Ign:3 https://dl.slateos.invalid/apt resolute InRelease
+Ign:3 https://dl.slateinside.com/apt resolute InRelease
 Ign:3 https://slate-inside.github.io/packages resolute InRelease
-Ign:5 https://dl.slateos.invalid/apt resolute Release
+Ign:5 https://dl.slateinside.com/apt resolute Release
 Err:5 https://slate-inside.github.io/packages resolute Release
-  Could not resolve 'dl.slateos.invalid'
+  Could not resolve 'dl.slateinside.com'
   404  File not found [IP: 127.0.0.1 8781]
 Reading package lists...
 E: The repository 'mirror+file:/etc/apt/mirrors/slate.list resolute Release' does not have a Release file.

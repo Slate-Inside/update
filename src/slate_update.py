@@ -798,7 +798,7 @@ def parse_failed_sources(text, configured):
 
     Only the W:/E: lines are read, never the `Err:` lines of the progress:
     with mirror+file: those name the mirror apt happened to pick
-    (https://dl.slateos.invalid/apt), which is not a configured repository,
+    (https://dl.slateinside.com/apt), which is not a configured repository,
     while the W: line names the one that is
     (mirror+file:/etc/apt/mirrors/slate.list). Reading the Err: lines would
     match nothing at all, for ever, without a word.

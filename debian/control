@@ -1,7 +1,7 @@
 Source: slate-update
 Section: admin
 Priority: optional
-Maintainer: SlateOS Team <bonjour@slateos.invalid>
+Maintainer: SlateOS Team <bonjour@slateinside.com>
 Build-Depends: debhelper-compat (= 13), dh-python, python3, python3-pytest
 Standards-Version: 4.7.0
 Rules-Requires-Root: no

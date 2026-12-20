@@ -1,6 +1,6 @@
 Get:1 file:/etc/apt/mirrors/slate.list Mirrorlist [42 B]
-Get:2 https://dl.slateos.invalid/apt resolute InRelease [3214 B]
-Err:2 https://dl.slateos.invalid/apt resolute InRelease
+Get:2 https://dl.slateinside.com/apt resolute InRelease [3214 B]
+Err:2 https://dl.slateinside.com/apt resolute InRelease
   The following signatures couldn't be verified because the public key is not available: NO_PUBKEY 9F2A1C4B7E650D13
 Hit:3 http://archive.ubuntu.com/ubuntu resolute InRelease
 Hit:4 http://security.ubuntu.com/ubuntu resolute-security InRelease
