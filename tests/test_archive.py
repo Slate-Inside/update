@@ -37,7 +37,7 @@ Signed-By: /usr/share/keyrings/slate-archive-keyring.gpg
 MIRRORS = """\
 # Where the Slate packages come from, tried in this order.
 https://dl.slateos.example/apt/\tpriority:1
-https://slateos.github.example/packages/\tpriority:2
+https://slate-inside.github.example/packages/\tpriority:2
 """
 # Obviously synthetic, and that is the point: the archive's real signing
 # key does not exist yet, and a real-looking fingerprint sitting in a test
@@ -80,7 +80,7 @@ def test_the_address_and_the_key_are_read_from_what_is_installed(archive):
     assert cfg["uris"] == ["mirror+file:/etc/apt/mirrors/slate.list"]
     assert cfg["keyring"] == str(archive.key)
     assert cfg["mirrors"] == ["https://dl.slateos.example/apt/",
-                              "https://slateos.github.example/packages/"]
+                              "https://slate-inside.github.example/packages/"]
     assert ru.archive_problems(cfg) == []
 
 
